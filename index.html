@@ -556,8 +556,8 @@ b, .num { font-variant-numeric: tabular-nums; }
 .modal { width: 100%; max-width: 380px; padding: 14px; background: linear-gradient(#1e434e, #12303a); border: 2px solid var(--brass); box-shadow: 0 6px 0 rgba(0,0,0,.4); }
 .modal .m-title { font-size: 15px; font-weight: 900; color: var(--brass2); margin-bottom: 6px; }
 .modal .m-body { font-size: 11.5px; color: #dcd4c0; line-height: 1.5; margin-bottom: 12px; }
-.modal .m-actions { display: flex; gap: 6px; }
-.modal .m-actions .btn { flex: 1; }
+.modal .m-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.modal .m-actions .btn { flex: 1 1 calc(50% - 3px); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 토스트는 화면 위쪽 띠에 띄운다 — 하단 목록·일제사격 버튼을 가리지 않는다 */
 .toast {
   position: fixed; left: 50%; top: 46px; transform: translate(-50%, -10px);
