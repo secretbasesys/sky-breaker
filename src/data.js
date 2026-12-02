@@ -81,7 +81,7 @@ SB.SHIPS = [
     unlock: "win_asc3",
     perks: ["swan"],
     perkName: "유령 정비",
-    perkDesc: "매 박자 손상 1칸 수리 · 3박자마다 선체 +1 · 회피 +5%",
+    perkDesc: "매 박자 손상 1칸 수리 · 3박자마다 선체 1 회복 · 회피 +5%",
     mod: { name: "에테르 정비실", desc: "정비실 최대 +1 · 선체 최대 +4", cost: 92,
       apply: (r) => { r.caps.workshop += 1; r.hullMax += 4; r.hull = Math.min(r.hullMax, r.hull + 4); } },
   },
