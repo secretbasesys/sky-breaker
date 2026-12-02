@@ -79,7 +79,8 @@ def save_scene(name, w=1280, h=720, q=76):
 SHIPS = ["ship_amberstone", "ship_gull", "ship_ironside", "ship_swan"]
 CREW = ["c_engineer", "c_gunner", "c_helm", "c_medic", "c_marine", "c_lookout"]
 ENEMIES = ["e_patrol", "e_skiff", "e_kite", "e_gull", "e_jelly", "e_ram", "e_stormship",
-           "e_whale", "e_manta", "e_wasp", "e_automaton", "e_dread", "e_zeppelin", "e_corsair"]
+           "e_whale", "e_manta", "e_wasp", "e_automaton", "e_dread", "e_zeppelin", "e_corsair",
+           "e_squall", "e_warden"]
 BOSSES = ["b_corsairking", "b_tempest", "b_leviathan", "b_stormlord"]
 ICONS = ["s_helm", "s_ward", "s_gun", "s_boiler", "s_workshop", "s_hull",
          "w_mortar", "w_cannon", "w_beam", "w_flame", "w_torpedo", "w_chain", "w_harpoon",
@@ -90,7 +91,9 @@ ICONS = ["s_helm", "s_ward", "s_gun", "s_boiler", "s_workshop", "s_hull",
          "n_battle", "n_elite", "n_event", "n_shop", "n_repair", "n_boss", "ui_emblem",
          "r_lens", "r_flame", "r_skull", "r_wheel", "r_scale", "r_key", "r_book", "r_star",
          "r_cannonball", "r_furnace", "r_horn", "r_ram", "r_teapot", "r_hook", "r_patch", "r_jammer",
-         "d_scout", "d_bomber", "d_ward", "w_flare"]
+         "d_scout", "d_bomber", "d_ward", "w_flare",
+         "w_ion", "w_scatter", "w_cinder", "w_grapple",
+         "r_buoy", "r_thermo", "r_lodestone", "r_pennant"]
 SCENES = ["bg_title", "bg_map", "bg_s1", "bg_s2", "bg_s3", "bg_boss", "bg_ending", "bg_shop"]
 EVENTS = None  # auto: ev_*
 

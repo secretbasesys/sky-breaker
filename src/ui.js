@@ -322,9 +322,8 @@
       const cells = E.cells[rid] || 0, max = E.maxCells[rid];
       return `<button class="eroom ${b.target === rid ? "sel" : ""}" data-act="target:${rid}">
         <img src="${SB.img(info.icon)}" alt="">
-        <span class="rn">${info.short}</span>
+        <span class="rn">${info.short}${E.fire[rid] ? `<img class="sti" src="${SB.img("w_flame")}" alt="화재" title="화재">` : ""}${E.breach[rid] ? `<img class="sti" src="${SB.img("s_hull")}" alt="파공" title="파공">` : ""}${E.ion && E.ion[rid] ? `<img class="sti ion" src="${SB.img("w_ion")}" alt="이온" title="이온화 ${E.ion[rid]}박자">` : ""}</span>
         <span class="cells">${pipRow(cells, max, max)}</span>
-        ${E.fire[rid] ? '<span class="st">🔥</span>' : ""}${E.breach[rid] ? '<span class="st">🕳</span>' : ""}
       </button>`;
     }).join("");
 
@@ -388,7 +387,7 @@
         <div class="wn">${d.name}</div>
         <div class="wchg">${pipRow(Math.min(inst.charge, need), need, need)}</div>
         <div class="wpow">${d.drone ? "자율" : d.power}</div>
-        <div class="wfire">${d.tags.includes("repair") ? "수리" : d.tags.includes("buff") ? "회피" : "피해 " + d.dmg + (d.shots > 1 ? "×" + d.shots : "")}</div>
+        <div class="wfire">${d.tags.includes("repair") ? "수리" : d.tags.includes("buff") ? "회피" : d.tags.includes("ion") ? "이온 " + d.dmg : d.tags.includes("loot") ? "인양 " + d.dmg : d.tags.includes("spread") ? "산포 " + d.dmg : "피해 " + d.dmg + (d.shots > 1 ? "×" + d.shots : "")}</div>
         <button class="wtoggle" data-act="weapon:${i}" title="${d.drone ? "드론은 동력 없이 작동합니다" : "동력 " + d.power}">${d.drone ? (willFire ? "발사" : "자율") : on ? (willFire ? "발사" : "장전") : "꺼짐"}</button>
       </div>`;
     }).join("");
@@ -710,7 +709,7 @@
   function viewEvent() {
     const ev = UI.event;
     if (!ev) { go("map"); return ""; }
-    return `<div class="ev-screen">
+    return `<div class="ev-screen" style="--art:url('${SB.img(ev.art)}')">
       <div class="ev-art"><img src="${SB.img(ev.art)}" alt=""><div class="fade"></div><div class="ev-title">${ev.title}</div></div>
       <div class="ev-body">
         <div class="ev-text">${ev.text}</div>
@@ -722,6 +721,7 @@
               <span class="cl">${c.label}</span><span class="cs">${c.sub}${locked ? " · 잔해 부족" : ""}</span></button>`;
           }).join("")}
         </div>
+        <div class="ev-foot">하나를 고르면 항로 지도로 돌아갑니다</div>
       </div>
     </div>`;
   }
@@ -829,6 +829,7 @@
     const rprice = SB.priceOf(run, 62);
     const soldR = shop.sold.relic;
     return `<div class="sheet">
+      <img class="sheet-bg" src="${SB.img("bg_shop")}" alt="">
       <div class="sheet-head"><button class="icon-btn" data-act="leaveshop">←</button><div class="grow"><div class="ttl">떠돌이 상점</div><div class="sub">잔해 ${run.scrap}</div></div></div>
       <div class="sheet-body">
         <div class="small muted">${SB.TIPS[Math.floor(run.rng() * SB.TIPS.length)]}</div>

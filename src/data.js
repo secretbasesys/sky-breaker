@@ -1,7 +1,7 @@
 /* ==== data.js — 스카이 브레이커 콘텐츠 ==== */
 window.SB = window.SB || {};
 
-SB.VERSION = "1.4.0";
+SB.VERSION = "1.5.0";
 
 SB.ROOMS = [
   { id: "helm", name: "조타실", icon: "s_helm", short: "조타", desc: "동력 1당 회피 +6%" },
@@ -28,15 +28,15 @@ SB.SHIPS = [
   {
     id: "amberstone", name: "호박돌", sprite: "ship_amberstone", tag: "균형",
     desc: "무난한 황동 상선. 어디서든 굴러가는 기본 함선.",
-    hull: 30, reactor: 8, slots: 3,
+    hull: 36, reactor: 8, slots: 3,
     caps: { helm: 4, ward: 4, gun: 5, boiler: 3, workshop: 2 },
     power: { helm: 2, ward: 2, gun: 3, boiler: 1, workshop: 0 },
-    crew: ["engineer", "gunner", "helm", "medic"],
+    crew: ["engineer", "gunner", "helm", "medic", "lookout"],
     startWeapons: ["w_cannon", "w_swivel"],
     unlock: null,
     perks: ["steady"],
     perkName: "안정된 노심",
-    perkDesc: "전투 시작 시 증기 +2",
+    perkDesc: "전투 시작 시 증기 +2, 3박자마다 증기 +1",
     mod: { name: "이중 노심", desc: "반응로 +1 · 선체 최대 +4", cost: 92,
       apply: (r) => { r.reactor += 1; r.hullMax += 4; r.hull = Math.min(r.hullMax, r.hull + 4); } },
   },
@@ -58,7 +58,7 @@ SB.SHIPS = [
   {
     id: "ironside", name: "강철 성벽", sprite: "ship_ironside", tag: "중장갑",
     desc: "두꺼운 철판 화물선. 느리지만 잘 버틴다.",
-    hull: 38, reactor: 9, slots: 3,
+    hull: 38, reactor: 8, slots: 3,
     caps: { helm: 3, ward: 5, gun: 5, boiler: 2, workshop: 2 },
     power: { helm: 1, ward: 3, gun: 4, boiler: 1, workshop: 0 },
     crew: ["engineer", "gunner", "marine", "medic", "helm"],
@@ -73,7 +73,7 @@ SB.SHIPS = [
   {
     id: "swan", name: "유령 백조", sprite: "ship_swan", tag: "정비",
     desc: "고급 에테르 범선. 스스로 구획을 고치고 증기로 버틴다.",
-    hull: 28, reactor: 8, slots: 3,
+    hull: 31, reactor: 8, slots: 3,
     caps: { helm: 4, ward: 4, gun: 4, boiler: 3, workshop: 3 },
     power: { helm: 1, ward: 2, gun: 4, boiler: 1, workshop: 0 },
     crew: ["engineer", "medic", "gunner", "helm", "lookout"],
@@ -121,6 +121,10 @@ SB.WEAPONS = {
   d_bomber: { id: "d_bomber", name: "폭탄 드론", icon: "d_bomber", power: 0, charge: 4, dmg: 2, shots: 1, tags: ["fire", "breach", "drone"], rarity: 3, price: 78, desc: "적 구획에 붙어 터진다. 불과 파공을 남긴다.", drone: true },
   d_ward: { id: "d_ward", name: "수호 드론", icon: "d_ward", power: 0, charge: 3, dmg: 0, shots: 0, tags: ["wardAdd", "drone"], rarity: 3, price: 74, desc: "발사할 때마다 우리 방벽 +1층.", drone: true },
   w_eternal: { id: "w_eternal", name: "영원의 노심", icon: "r_crystal", power: 4, charge: 3, dmg: 3, shots: 2, tags: ["pierce", "fire"], rarity: 4, price: 125, desc: "식지 않는 에테르가 두 번 터진다." },
+  w_ionizer: { id: "w_ionizer", name: "이온 분사포", icon: "w_ion", power: 2, charge: 3, dmg: 1, shots: 1, tags: ["ion", "precise"], rarity: 2, price: 70, desc: "적 구획을 2박자 얼린다. 회피를 무시한다." },
+  w_scatter: { id: "w_scatter", name: "산탄포", icon: "w_scatter", power: 2, charge: 2, dmg: 2, shots: 1, tags: ["spread"], rarity: 2, price: 66, desc: "표적과 옆 구획을 함께 긁는다." },
+  w_cinder: { id: "w_cinder", name: "잿불 발사기", icon: "w_cinder", power: 2, charge: 3, dmg: 2, shots: 1, tags: ["fire", "sbreak"], rarity: 3, price: 80, desc: "방벽을 걷어내고 불을 붙인다." },
+  w_grapple: { id: "w_grapple", name: "인양 갈고리", icon: "w_grapple", power: 1, charge: 2, dmg: 1, shots: 1, tags: ["loot"], rarity: 2, price: 58, desc: "명중할 때마다 잔해 +2. 난파선에서 건져 올린다." },
 };
 SB.WLIST = Object.values(SB.WEAPONS);
 SB.RARITY_NAME = { 1: "일반", 2: "정교", 3: "희귀", 4: "전설" };
@@ -160,6 +164,10 @@ SB.RELICS = {
   r_hook: { id: "r_hook", name: "인양 갈고리", icon: "r_hook", desc: "전투 승리 시 잔해 +8", mod: { killScrap: 8 } },
   r_patch: { id: "r_patch", name: "땜질 도구", icon: "r_patch", desc: "4박자마다 선체 +1", mod: { hullTick: 1 } },
   r_jammer: { id: "r_jammer", name: "방해 전파기", icon: "r_jammer", desc: "적 무기 충전 +1박자", mod: { enemySlow: 1 } },
+  r_buoy: { id: "r_buoy", name: "표류 부표", icon: "r_buoy", desc: "전투 시작 시 적 포대 1칸 파손", mod: { enemyGunBreak: 1 } },
+  r_thermo: { id: "r_thermo", name: "열기 압력계", icon: "r_thermo", desc: "적 화재 구획마다 매 박자 적 선체 -1", mod: { fireHull: 1 } },
+  r_lodestone: { id: "r_lodestone", name: "자석 광석", icon: "r_lodestone", desc: "드론 충전 -1박자", mod: { droneCharge: -1 } },
+  r_pennant: { id: "r_pennant", name: "신호 깃발", icon: "r_pennant", desc: "전투 시작 시 방벽 +1 · 증기 +2", mod: { wardStart: 1, steamStart: 2 } },
 };
 SB.RLIST = Object.values(SB.RELICS);
 
@@ -184,6 +192,8 @@ SB.ENEMIES = {
   e_skiff2: { id: "e_skiff2", name: "심연 약탈선", sprite: "e_skiff", sector: 3, hull: 22, ward: 0, evade: 14, cells: { helm: 3, ward: 2, gun: 3, boiler: 2 }, weapons: [{ name: "약탈포", dmg: 2, charge: 1, power: 1 }], scrap: 26, desc: "심연의 난파선을 뜯어 만든 배." },
   e_patrol2: { id: "e_patrol2", name: "황동 경비정", sprite: "e_patrol", sector: 2, hull: 20, ward: 1, evade: 6, cells: { helm: 3, ward: 2, gun: 3, boiler: 2 }, weapons: [{ name: "경비포", dmg: 2, charge: 2, power: 1 }, { name: "조명탄", dmg: 1, charge: 2, power: 2, tags: ["fire"] }], scrap: 21, desc: "군도 경비대의 증원함." },
   e_gull2: { id: "e_gull2", name: "폭풍 갈매기", sprite: "e_gull", sector: 2, hull: 24, ward: 0, evade: 18, cells: { helm: 4, ward: 2, gun: 3, boiler: 2 }, weapons: [{ name: "번개 급강하", dmg: 3, charge: 3, power: 1, tags: ["pierce"] }], scrap: 24, beast: true, desc: "번개를 맞고 더 사나워졌다." },
+  e_squall: { id: "e_squall", name: "돌풍 습격정", sprite: "e_squall", sector: 2, hull: 22, ward: 1, evade: 12, cells: { helm: 3, ward: 2, gun: 3, boiler: 2 }, weapons: [{ name: "돌풍 포", dmg: 1, charge: 2, power: 1, shots: 2 }, { name: "이온 폭뢰", dmg: 1, charge: 3, power: 2, tags: ["ion", "precise"] }], scrap: 24, desc: "두 발씩 흩뿌리고, 계통을 얼려 버린다." },
+  e_warden: { id: "e_warden", name: "심연 파수꾼", sprite: "e_warden", sector: 3, hull: 44, ward: 3, evade: 0, cells: { helm: 4, ward: 4, gun: 4, boiler: 3 }, weapons: [{ name: "성광 포", dmg: 3, charge: 3, power: 1, tags: ["pierce"] }, { name: "구속 사슬", dmg: 1, charge: 2, power: 2, tags: ["precise", "ion"] }], scrap: 30, repair: 1, desc: "잠든 신전을 지키는 황동 거상. 사슬이 구획을 묶는다." },
 };
 
 /* ---------------- 보스 ---------------- */
@@ -192,20 +202,20 @@ SB.BOSSES = {
     id: "b_corsairking", name: "해적왕 모르간", sprite: "b_corsairking", hull: 50, ward: 2, evade: 8,
     cells: { helm: 4, ward: 3, gun: 5, boiler: 3 }, scrap: 55, boss: true,
     weapons: [{ name: "현측 일제사격", dmg: 2, charge: 2, power: 1, shots: 2 }, { name: "화약통", dmg: 3, charge: 3, power: 2, tags: ["fire"] }, { name: "선원 저격", dmg: 2, charge: 3, power: 2, tags: ["precise"] }],
-    enrage: { at: 0.5, desc: "격노 — 모든 무기 충전 -1" },
+    enrage: { at: 0.5, desc: "격노 — 모든 무기 충전 -1", weapon: { name: "약탈의 일격", dmg: 2, charge: 2, power: 1, shots: 2, tags: [] } },
     desc: "서풍 군도를 쥐고 있는 해적왕. 검은 돛에 금빛 해골.",
     taunt: "이 하늘에서 내 깃발을 모르는 배는 없지.",
   },
   b_tempest: {
-    id: "b_tempest", name: "폭풍 기사", sprite: "b_tempest", hull: 56, ward: 2, evade: 6,
+    id: "b_tempest", name: "폭풍 기사", sprite: "b_tempest", hull: 54, ward: 2, evade: 6,
     cells: { helm: 4, ward: 4, gun: 5, boiler: 4 }, scrap: 62, boss: true,
     weapons: [{ name: "뇌창", dmg: 3, charge: 3, power: 1, tags: ["pierce", "ion"] }, { name: "폭풍 연타", dmg: 1, charge: 2, power: 2, shots: 3 }, { name: "천둥 사격", dmg: 2, charge: 4, power: 2, tags: ["fire"] }],
-    enrage: { at: 0.5, desc: "격노 — 폭풍 연타 4연발" },
+    enrage: { at: 0.5, desc: "격노 — 폭풍 연타 4연발", weapon: { name: "연쇄 뇌격", dmg: 2, charge: 3, power: 1, tags: ["pierce", "ion"] } },
     desc: "천둥 협곡의 주인. 투구 모양의 철장이 번쩍인다.",
     taunt: "천둥은 나를 위해 울린다.",
   },
   b_stormlord: {
-    id: "b_stormlord", name: "폭풍 군주 아르곤", sprite: "b_stormlord", hull: 76, ward: 2, evade: 8,
+    id: "b_stormlord", name: "폭풍 군주 아르곤", sprite: "b_stormlord", hull: 86, ward: 2, evade: 8,
     cells: { helm: 5, ward: 4, gun: 5, boiler: 4 }, scrap: 80, boss: true, final: true,
     weapons: [{ name: "폭풍의 눈", dmg: 4, charge: 3, power: 1, tags: ["pierce"] }, { name: "번개 폭풍", dmg: 2, charge: 2, power: 2, tags: ["aoe", "fire"] }, { name: "왕관의 심판", dmg: 3, charge: 3, power: 2, tags: ["precise", "hull"] }, { name: "천공 붕괴", dmg: 6, charge: 4, power: 2, tags: ["aoe", "pierce"] }],
     enrage: { at: 0.5, desc: "격노 — 번개 폭풍이 매 2박자" },
@@ -272,6 +282,8 @@ SB.ACH = [
   { id: "drone2", name: "격납고장", desc: "드론 2종을 운용해 봤다.", icon: "d_scout" },
   { id: "shipmod", name: "개조 공학", desc: "함선 개조를 완료했다.", icon: "r_gear" },
   { id: "relic12", name: "유물 진열장", desc: "한 항해에서 유물 12개를 모았다.", icon: "r_lantern" },
+  { id: "ionizer", name: "계통 마비", desc: "적 구획을 15번 이온화했다.", icon: "w_ion" },
+  { id: "salvager", name: "인양꾼", desc: "인양 갈고리로 잔해 60을 건졌다.", icon: "w_grapple" },
 ];
 
 /* ---------------- 사건 ---------------- */
@@ -565,13 +577,40 @@ SB.EVENTS = [
       { label: "돌아간다", sub: "아무 일도 없다", fx: [] },
     ],
   },
+  {
+    id: "sky_kraken", art: "ev_kraken", title: "구름 밑의 그림자", sector: [2, 3],
+    text: "구름 바다가 부풀어 오르고, 청록빛 눈이 둘 떠오른다. 촉수가 부유섬을 감아 내린다. 키를 돌릴 시간은 한 박자.",
+    choices: [
+      { label: "일제사격으로 쫓아낸다", sub: "전투 · 잔해 보상", fx: [{ t: "battle" }] },
+      { label: "미끼를 던져 보낸다", sub: "잔해 -20 · 다음 전투 적 선체 -20%", fx: [{ t: "scrap", v: -20 }, { t: "weakNext" }], req: { scrap: 20 } },
+      { label: "숨을 죽이고 지나간다", sub: "선원 체력 -1", fx: [{ t: "crewHp", v: -1 }] },
+    ],
+  },
+  {
+    id: "sky_forge", art: "ev_forge", title: "부유 대장간", sector: [1, 2, 3],
+    text: "모루 소리가 구름을 타고 온다. 작은 섬 하나가 통째로 대장간이다. 검댕이 묻은 장인이 값을 부른다.",
+    choices: [
+      { label: "포대를 두드린다", sub: "잔해 -44 · 포대 최대 +1", fx: [{ t: "scrap", v: -44 }, { t: "upgrade", sys: "gun" }], req: { scrap: 44 } },
+      { label: "방벽 틀을 주문한다", sub: "잔해 -40 · 방벽 최대 +1", fx: [{ t: "scrap", v: -40 }, { t: "upgrade", sys: "ward" }], req: { scrap: 40 } },
+      { label: "고철을 판다", sub: "잔해 +24", fx: [{ t: "scrap", v: 24 }] },
+    ],
+  },
+  {
+    id: "sky_beacon", art: "ev_beacon", title: "꺼져 가는 등대", sector: [1, 2, 3],
+    text: "무너진 섬 꼭대기에서 늙은 등대지기가 심지를 갈고 있다. 밤이 오면 이 불빛을 보고 배들이 길을 찾는다고 한다.",
+    choices: [
+      { label: "기름을 나눠 준다", sub: "잔해 -12 · 선체 +5 · 다음 전투 증기 +3", fx: [{ t: "scrap", v: -12 }, { t: "hull", v: 5 }, { t: "steamNext", v: 3 }], req: { scrap: 12 } },
+      { label: "지도를 받는다", sub: "다음 전투 적이 약해진다", fx: [{ t: "weakNext" }] },
+      { label: "그냥 지나친다", sub: "아무 일도 없다", fx: [] },
+    ],
+  },
 ];
 
 /* ---------------- 구역 ---------------- */
 SB.SECTORS = [
   { id: 1, name: "서풍 군도", bg: "bg_s1", sub: "따뜻한 바람과 부유섬의 사슬", enemies: ["e_patrol", "e_skiff", "e_kite", "e_gull", "e_ram"], elites: ["e_corsair"], boss: "b_corsairking" },
-  { id: 2, name: "천둥 협곡", bg: "bg_s2", sub: "번개가 섬과 섬을 잇는 곳", enemies: ["e_stormship", "e_jelly", "e_wasp", "e_manta", "e_whale", "e_patrol2", "e_gull2"], elites: ["e_zeppelin"], boss: "b_tempest" },
-  { id: 3, name: "황동 심연", bg: "bg_s3", sub: "고대 기계가 잠든 붉은 구름", enemies: ["e_automaton", "e_dread", "e_skiff2", "e_manta", "e_stormship"], elites: ["e_zeppelin", "e_leviathan"], boss: "b_stormlord" },
+  { id: 2, name: "천둥 협곡", bg: "bg_s2", sub: "번개가 섬과 섬을 잇는 곳", enemies: ["e_stormship", "e_jelly", "e_wasp", "e_manta", "e_whale", "e_patrol2", "e_gull2", "e_squall"], elites: ["e_zeppelin"], boss: "b_tempest" },
+  { id: 3, name: "황동 심연", bg: "bg_s3", sub: "고대 기계가 잠든 붉은 구름", enemies: ["e_automaton", "e_dread", "e_skiff2", "e_manta", "e_stormship", "e_warden"], elites: ["e_zeppelin", "e_leviathan"], boss: "b_stormlord" },
 ];
 
 SB.NODE_INFO = {

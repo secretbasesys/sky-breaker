@@ -49,8 +49,8 @@
       daily: !!opts.daily,
       reactor: ship.reactor,
       hullMax: ship.hull,
-      hull: ship.hull,
-      scrap: Math.max(0, 45 - (asc || 0) * 4),
+      hull: Math.max(6, ship.hull - ((asc || 0) >= 7 ? 5 : 0)),
+      scrap: Math.max(0, 45 - ((asc || 0) >= 5 ? 20 : (asc || 0) >= 2 ? 10 : 0)),
       caps: Object.assign({}, ship.caps),
       systems: { helm: { dmg: 0, ion: 0 }, ward: { dmg: 0, ion: 0 }, gun: { dmg: 0, ion: 0 }, boiler: { dmg: 0, ion: 0 }, workshop: { dmg: 0, ion: 0 } },
       power: Object.assign({}, ship.power),
@@ -68,6 +68,7 @@
         eventsCombatSkipped: 0, repairsUsed: 0, maxRelics: 0, crewMax: 0, bestHit: 0,
         shops: 0, events: 0, peace: 0, fireFought: 0, repairs: 0, crewLost: 0,
         weaponTypes: [], glassKill: false, oneVolleyKill: false, damageFreeWin: true,
+        ions: 0, loot: 0,
         bossStartHull: 0, minHull: 999, sectorsSeen: 1,
       },
       log: [],
@@ -115,7 +116,7 @@
     if (p === "evasion8") run.perkEvasion = 8;
     if (p === "armor") run.perkArmor = 1;
     if (p === "swan") { run.perkSwan = true; run.perkEvasion = (run.perkEvasion || 0) + 5; }
-    if (p === "steady") run.perkSteam = 2;
+    if (p === "steady") { run.perkSteam = 2; run.perkSteam3 = 1; }
     if (p === "gunnery") run.perkGunDmg = 1;
   };
 
@@ -307,7 +308,8 @@
     opts = opts || {};
     const def = SB.ENEMIES[enemyId] || SB.BOSSES[enemyId];
     const asc = run.asc;
-    const hpMult = 1 + Math.min(0.5, asc * 0.06);
+    const HP_BY_ASC = [0, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.50];
+    const hpMult = 1 + (HP_BY_ASC[Math.min(8, asc)] || 0);
     const weak = opts.weak ? 0.8 : 1;
     const enemyHpMod = (SB.modValue(run, "enemyHp") || 0) + (run.enemyHpBonus || 0);
     const hullMax = Math.max(6, Math.round(def.hull * hpMult * weak * (1 - enemyHpMod)));
@@ -325,6 +327,7 @@
       ward: (def.ward || 0) + (opts.weak ? -1 : 0) - (SB.modValue(run, "enemyWardStart") || 0),
       fire: {},
       breach: {},
+      ion: {},
       evade: (def.evade || 0) + (run.enemyEvadeBonus || 0),
       desc: def.desc,
       boss: !!def.boss,
@@ -338,6 +341,8 @@
       phase: 0,
     };
     if (enemy.ward < 0) enemy.ward = 0;
+    const gunBreak = SB.modValue(run, "enemyGunBreak") || 0;
+    if (gunBreak) enemy.cells.gun = Math.max(0, enemy.cells.gun - gunBreak);
     const b = {
       run,
       enemy,
@@ -384,7 +389,8 @@
 
   SB.chargeTicks = function (run, weaponId) {
     const w = SB.WEAPONS[weaponId];
-    const mod = (SB.modValue(run, "charge") || 0) + (run.chargePenalty || 0) + (run.shipCharge || 0);
+    let mod = (SB.modValue(run, "charge") || 0) + (run.chargePenalty || 0) + (run.shipCharge || 0);
+    if (w.drone) mod += SB.modValue(run, "droneCharge") || 0;
     return Math.max(1, w.charge + mod);
   };
 
@@ -412,6 +418,7 @@
   }
 
   SB.enemyWeaponPowered = function (b, w) {
+    if (b.enemy.ion && b.enemy.ion.gun > 0) return false;
     return (b.enemy.cells.gun || 0) >= w.power;
   };
 
@@ -489,6 +496,7 @@
     run.stats.ticks++;
 
     // 1. 증기 생산
+    if (run.perkSteam3 && b.tick > 0 && b.tick % 3 === 0) b.steam = Math.min(b.steamMax, b.steam + run.perkSteam3);
     const boilerP = run.power.boiler || 0;
     if (boilerP > 0) {
       b.steam = Math.min(b.steamMax, b.steam + boilerP + (SB.modValue(run, "boilerBonus") || 0) * boilerP);
@@ -551,6 +559,17 @@
         const burn = (b.tick % 2 === 0 ? 1 : 0) + (SB.modValue(run, "fireDmg") || 0) + (run.fireBonus || 0);
         E.cells[room] = Math.max(0, (E.cells[room] || 0) - burn);
       });
+      const fireRooms = Object.keys(E.fire).length;
+      const fh = SB.modValue(run, "fireHull") || 0;
+      if (fh && fireRooms) {
+        E.hull -= fireRooms * fh;
+        run.stats.dmgDealt += fireRooms * fh;
+        b.log.push({ t: "player", msg: `열기 — 불붙은 구획 ${fireRooms}곳, 적 선체 -${fireRooms * fh}` });
+      }
+      Object.keys(E.ion).forEach((r) => {
+        E.ion[r] -= 1;
+        if (E.ion[r] <= 0) delete E.ion[r];
+      });
       Object.keys(E.breach).forEach((room) => {
         E.hull -= 1;
         E.breach[room].prog = (E.breach[room].prog || 0) + 1;
@@ -570,14 +589,17 @@
         }
       }
       const eWardMax = E.cells.ward || 0;
-      if (E.ward < eWardMax && b.tick % 3 === 0) E.ward = Math.min(eWardMax, E.ward + 1);
+      if (E.ward < eWardMax && b.tick % 3 === 0 && !(E.ion.ward > 0)) E.ward = Math.min(eWardMax, E.ward + 1);
       // 격노
-      if (E.def.enrage && !E.enraged && E.hull <= E.hullMax * E.def.enrage.at) {
+      const enrageAt = E.def.enrage ? Math.max(0.25, E.def.enrage.at - (run.asc >= 8 ? 0.1 : 0)) : 0;
+      if (E.def.enrage && !E.enraged && E.hull <= E.hullMax * enrageAt) {
         E.enraged = true;
         b.log.push({ t: "enemy", msg: `${E.def.enrage.desc}` });
         if (E.boss) {
-          E.weapons.push({ name: "분노의 일격", dmg: 3, charge: 0, need: 3, power: 2, tags: ["pierce", "aoe"], shots: 1, target: null });
-          b.log.push({ t: "enemy", msg: `${E.name} — 분노의 일격 준비` });
+          const extra = Object.assign({}, (E.def.enrage && E.def.enrage.weapon) || { name: "분노의 일격", dmg: 3, charge: 0, need: 3, power: 2, tags: ["pierce", "aoe"], shots: 1 });
+          if (run.asc >= 8) extra.dmg = (extra.dmg || 1) + 1;
+          E.weapons.push(Object.assign({ charge: 0, target: null, shots: 1, tags: [] }, extra, { name: extra.name }));
+          b.log.push({ t: "enemy", msg: `${E.name} — ${extra.name} 준비` });
         }
       }
     }
@@ -640,7 +662,8 @@
     // 8. 방벽 재생
     const wmax = Math.max(0, run.power.ward || 0);
     if (b.ward < wmax) {
-      const rate = (SB.modValue(run, "wardRegen") || 0) > 0 ? 1 : 2;
+      let rate = (SB.modValue(run, "wardRegen") || 0) > 0 ? 1 : 2;
+      if (run.asc >= 6) rate += 1;
       if (b.tick % rate === 0) b.ward = Math.min(wmax, b.ward + 1);
     }
     b.ward = Math.min(b.ward, wmax + 1);
@@ -717,8 +740,9 @@
         continue;
       }
       if (!def.tags.includes("precise") && (E.evade || 0) > 0) {
+        const effEvade = Math.max(0, (E.evade || 0) - (E.ion && E.ion.helm > 0 ? 25 : 0));
         const roll = run.rng() * 100;
-        if (roll < E.evade) {
+        if (roll < effEvade) {
           b.log.push({ t: "player", msg: `${def.name} — 빗나감` });
           b.fx.push({ from: "player", kind: "miss" });
           continue;
@@ -754,12 +778,34 @@
         E.breach[target] = { prog: 0 };
         b.log.push({ t: "player", msg: `${SB.ROOM[target].name}에 파공이 생겼다` });
       }
+      if (def.tags.includes("ion")) {
+        E.ion[target] = 2;
+        run.stats.ions++;
+        b.log.push({ t: "player", msg: `${SB.ROOM[target].name} 이온화 — 2박자 봉인` });
+      }
+      if (def.tags.includes("spread")) {
+        const order = ["helm", "ward", "gun", "boiler"];
+        const idx = order.indexOf(target);
+        const side = order[(idx + (run.rng() < 0.5 ? 1 : order.length - 1)) % order.length];
+        const prev = E.cells[side] || 0;
+        E.cells[side] = Math.max(0, prev - 1);
+        if (prev > 0) {
+          b.fx.push({ from: "player", kind: "hit", room: side, dmg: 1 });
+          b.log.push({ t: "player", msg: `${def.name} — ${SB.ROOM[side].name}에 튀었다` });
+        }
+      }
       if (def.self) {
         b.hull -= def.self;
         b.log.push({ t: "sys", msg: `${def.name}의 반동 — 선체 -${def.self}` });
       }
     }
     if (totalDmg > 0) b.fx.push({ from: "player", kind: "volley", dmg: totalDmg });
+    if (def.tags.includes("loot") && totalDmg > 0) {
+      run.scrap += 2;
+      run.stats.scrap += 2;
+      run.stats.loot = (run.stats.loot || 0) + 2;
+      b.log.push({ t: "player", msg: `${def.name} — 잔해 +2 인양` });
+    }
   }
 
   function enemyShot(b, w) {
@@ -947,6 +993,8 @@
     t.events += run.stats.events;
     t.shops += run.stats.shops;
     t.relics += run.relics.length;
+    t.ions = (t.ions || 0) + (run.stats.ions || 0);
+    t.loot = (t.loot || 0) + (run.stats.loot || 0);
     t.droneTypes = t.droneTypes || [];
     (run.stats.droneTypes || []).forEach((id) => { if (!t.droneTypes.includes(id)) t.droneTypes.push(id); });
     t.winShips = t.winShips || {};
@@ -1004,6 +1052,8 @@
     give("drone2", ((t.droneTypes || []).length) >= 2);
     give("shipmod", !!run.shipMod);
     give("relic12", run.relics.length >= 12);
+    give("ionizer", (st.ions || 0) + (t.ions || 0) >= 15);
+    give("salvager", (st.loot || 0) + (t.loot || 0) >= 60);
     return got;
   };
 })();
