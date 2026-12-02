@@ -28,7 +28,9 @@ with sync_playwright() as p:
 
     # 전투: 첫 노드
     page.evaluate("() => document.querySelector('.node.avail').click()")
-    page.wait_for_timeout(300)
+    page.wait_for_timeout(500)
+    page.evaluate("() => { const m=document.querySelector('.modal-wrap:not([hidden]) [data-act=\"modal:0\"]'); if(m) m.click(); }")
+    page.wait_for_timeout(200)
     shot("battle")
     for i in range(3):
         page.evaluate("() => { const v=document.querySelector('[data-act=\"volley\"]'); if(v) v.click(); }")

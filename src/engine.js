@@ -66,6 +66,9 @@
         battles: 0, wins: 0, kills: 0, bosses: 0, scrap: 0, ticks: 0, shotsFired: 0,
         dmgDealt: 0, dmgTaken: 0, blocked: 0, dodges: 0, firesSet: 0, repaired: 0,
         eventsCombatSkipped: 0, repairsUsed: 0, maxRelics: 0, crewMax: 0, bestHit: 0,
+        shops: 0, events: 0, peace: 0, fireFought: 0, repairs: 0, crewLost: 0,
+        weaponTypes: [], glassKill: false, oneVolleyKill: false, damageFreeWin: true,
+        bossStartHull: 0, minHull: 999, sectorsSeen: 1,
       },
       log: [],
       finished: false,
@@ -81,6 +84,13 @@
     run.stats.crewMax = run.crew.length;
     // 함선 특성
     ship.perks.forEach((p) => SB.applyPerk(run, p));
+    if (opts.modIds && opts.modIds.length) {
+      run.dailyMods = [];
+      opts.modIds.forEach((id) => {
+        const m = SB.DAILY_MODS.find((x) => x.id === id);
+        if (m) { m.apply(run); run.dailyMods.push({ name: m.name, desc: m.desc }); }
+      });
+    }
     run.map = SB.genSector(run, 0);
     return run;
   };
@@ -140,6 +150,11 @@
     if (run.asc >= 7) {
       const cand = [].concat(cols[2], cols[3]);
       cand[Math.floor(rng() * cand.length)].type = "elite";
+    }
+    for (let e = 0; e < (run.extraElite || 0); e++) {
+      const cand = [].concat(cols[3], cols[4]);
+      const pickN = cand[Math.floor(rng() * cand.length)];
+      if (pickN && pickN.type !== "elite") pickN.type = "elite";
     }
     // 연결
     for (let c = 0; c < NCOLS - 1; c++) {
@@ -208,7 +223,7 @@
     return run.reactor - SB.usedPower(run);
   };
   SB.weaponPowerNeed = function (run) {
-    return run.weapons.reduce((s, w) => s + (w.powered ? SB.WEAPONS[w.id].power : 0), 0);
+    return run.weapons.reduce((s, w) => s + (w.powered && !SB.WEAPONS[w.id].drone ? SB.WEAPONS[w.id].power : 0), 0);
   };
 
   SB.allocate = function (run, sys, delta) {
@@ -243,6 +258,7 @@
   SB.autoPowerWeapons = function (run) {
     run.weapons.forEach((w) => {
       if (w.powered) return;
+      if (SB.WEAPONS[w.id].drone) { w.powered = true; return; }
       if (SB.weaponPowerNeed(run) + SB.WEAPONS[w.id].power <= SB.gunPool(run)) w.powered = true;
     });
   };
@@ -250,6 +266,7 @@
   SB.toggleWeapon = function (run, i) {
     const w = run.weapons[i];
     if (!w) return false;
+    if (SB.WEAPONS[w.id].drone) return false;
     if (w.powered) { w.powered = false; return true; }
     const used = SB.weaponPowerNeed(run);
     if (used + SB.WEAPONS[w.id].power > SB.gunPool(run)) return false;
@@ -277,7 +294,8 @@
     const asc = run.asc;
     const hpMult = 1 + Math.min(0.5, asc * 0.06);
     const weak = opts.weak ? 0.8 : 1;
-    const hullMax = Math.round(def.hull * hpMult * weak);
+    const enemyHpMod = (SB.modValue(run, "enemyHp") || 0) + (run.enemyHpBonus || 0);
+    const hullMax = Math.max(6, Math.round(def.hull * hpMult * weak * (1 - enemyHpMod)));
     const enemyCells = {};
     SB.ROOMS.forEach((r) => (enemyCells[r.id] = (def.cells && def.cells[r.id]) || 2));
     const enemy = {
@@ -292,7 +310,7 @@
       ward: (def.ward || 0) + (opts.weak ? -1 : 0),
       fire: {},
       breach: {},
-      evade: def.evade || 0,
+      evade: (def.evade || 0) + (run.enemyEvadeBonus || 0),
       desc: def.desc,
       boss: !!def.boss,
       elite: !!(def.elite || opts.elite),
@@ -327,7 +345,7 @@
       fx: [],
       lastTelegraph: [],
       modEvasion: SB.modValue(run, "evasion"),
-      ascDmg: asc >= 3 ? (asc >= 8 ? 2 : 1) : 0,
+      ascDmg: Math.max(0, (asc >= 3 ? (asc >= 8 ? 2 : 1) : 0) + (run.enemyDmgMod || 0)),
       turnShield: 0,
       started: true,
       opts,
@@ -335,11 +353,14 @@
     run.steamCarry = 0;
     // 장전 한도 정리
     SB.reconcileGun(run);
-    // 정찰병
-    if (b.crew.some((c) => c.hp > 0 && c.cls === "lookout")) {
-      b.weapons.forEach((w) => (w.charge = 1));
-    }
+    // 정찰병 + 길잡이 별
+    const sc = SB.modValue(run, "startCharge") || 0;
+    if (b.crew.some((c) => c.hp > 0 && c.cls === "lookout")) b.weapons.forEach((w) => (w.charge = 1));
+    if (sc) b.weapons.forEach((w) => (w.charge += sc));
     b.ward = Math.min(b.ward, Math.max(0, run.power.ward) + (SB.modValue(run, "wardStart") || 0));
+    run.stats.damageFreeWin = true;
+    run.stats.bossStartHull = run.hull;
+    b.startDmg = run.stats.dmgTaken;
     b.log.push({ t: "sys", msg: `${enemy.name} — ${def.desc || ""}` });
     if (def.taunt) b.log.push({ t: "enemy", msg: `“${def.taunt}”` });
     pickEnemyTargets(b);
@@ -348,7 +369,7 @@
 
   SB.chargeTicks = function (run, weaponId) {
     const w = SB.WEAPONS[weaponId];
-    const mod = SB.modValue(run, "charge") || 0;
+    const mod = (SB.modValue(run, "charge") || 0) + (run.chargePenalty || 0);
     return Math.max(1, w.charge + mod);
   };
 
@@ -462,6 +483,7 @@
     // 2. 장전
     b.weapons.forEach((w) => {
       if (run.weapons[w.i] && run.weapons[w.i].powered) w.charge++;
+      else if (SB.WEAPONS[w.id].drone) w.charge++;
     });
     E.weapons.forEach((w) => {
       if (SB.enemyWeaponPowered(b, w)) {
@@ -502,7 +524,8 @@
     // 5. 적 내부 상태 (화재/파공/수리/방벽)
     if (E.hull > 0) {
       Object.keys(E.fire).forEach((room) => {
-        E.cells[room] = Math.max(0, (E.cells[room] || 0) - (b.tick % 2 === 0 ? 1 : 0));
+        const burn = (b.tick % 2 === 0 ? 1 : 0) + (SB.modValue(run, "fireDmg") || 0) + (run.fireBonus || 0);
+        E.cells[room] = Math.max(0, (E.cells[room] || 0) - burn);
       });
       Object.keys(E.breach).forEach((room) => {
         E.hull -= 1;
@@ -528,6 +551,10 @@
       if (E.def.enrage && !E.enraged && E.hull <= E.hullMax * E.def.enrage.at) {
         E.enraged = true;
         b.log.push({ t: "enemy", msg: `${E.def.enrage.desc}` });
+        if (E.boss) {
+          E.weapons.push({ name: "분노의 일격", dmg: 3, charge: 0, need: 3, power: 2, tags: ["pierce", "aoe"], shots: 1, target: null });
+          b.log.push({ t: "enemy", msg: `${E.name}이(가) 분노의 일격을 준비한다` });
+        }
       }
     }
 
@@ -538,10 +565,11 @@
       const eng = c.cls === "engineer";
       if (b.fires[room]) {
         b.fires[room].i -= eng ? 2 : 1;
-        c.hp = Math.max(0, c.hp - 1);
+        if (c.hp > 0) { c.hp = Math.max(0, c.hp - 1); if (c.hp === 0) run.stats.crewLost++; }
         run.systems[room].dmg = Math.min(run.caps[room], run.systems[room].dmg + (b.tick % 2 === 0 ? 1 : 0));
         if (b.fires[room].i <= 0) {
           delete b.fires[room];
+          run.stats.fireFought++;
           b.log.push({ t: "crew", msg: `${c.name}이(가) ${SB.ROOM[room].name}의 불을 껐다` });
         }
       } else if (b.breaches[room]) {
@@ -587,14 +615,22 @@
     pickEnemyTargets(b);
 
     // 10. 승패
+    run.stats.minHull = Math.min(run.stats.minHull, Math.max(0, b.hull));
     if (b.hull <= 0) { b.phase = "lost"; b.hull = 0; }
-    else if (E.hull <= 0) { b.phase = "won"; E.hull = 0; run.stats.kills++; if (E.boss) run.stats.bosses++; }
+    else if (E.hull <= 0) {
+      b.phase = "won"; E.hull = 0; run.stats.kills++; if (E.boss) run.stats.bosses++;
+      if (b.tick <= 1) run.stats.oneVolleyKill = true;
+      if (run.stats.dmgTaken === (b.startDmg || 0)) run.stats.untouched = true;
+      if (E.boss && b.hull >= (run.stats.bossStartHull || 0)) run.stats.bossNoDamage = true;
+    }
     else b.phase = "plan";
 
     run.hull = Math.max(0, b.hull);
     b.lastTelegraph = SB.telegraph(b);
     return b;
   };
+
+  function inst0IdIsGlass(def) { return def && def.id === "w_glass"; }
 
   function firePlayerWeapon(b, def) {
     const run = b.run, E = b.enemy;
@@ -604,6 +640,13 @@
       SB.repairWorst(b, 2);
       b.log.push({ t: "player", msg: `${def.name} — 구획 2칸 수리` });
       b.fx.push({ from: "player", kind: "repair" });
+      return;
+    }
+    if (def.tags.includes("wardAdd")) {
+      const wmax2 = Math.max(0, run.power.ward || 0);
+      b.ward = Math.min(wmax2 + 1, b.ward + 1);
+      b.log.push({ t: "player", msg: `${def.name} — 방벽 +1층` });
+      b.fx.push({ from: "player", kind: "block" });
       return;
     }
     if (def.tags.includes("buff")) {
@@ -636,6 +679,7 @@
         }
       }
       let dmg = def.dmg + (gunner ? 1 : 0);
+      if (def.tags.includes("precise")) dmg += SB.modValue(run, "preciseDmg") || 0;
       if (def.tags.includes("aoe")) {
         SB.ROOMS.forEach((r) => {
           const before = E.cells[r.id] || 0;
@@ -650,6 +694,7 @@
       }
       let hullDmg = dmg + (def.tags.includes("hull") ? 1 : 0);
       E.hull -= hullDmg;
+      if (E.hull <= 0 && inst0IdIsGlass(def)) b.run.stats.glassKill = true;
       totalDmg += hullDmg;
       run.stats.dmgDealt += hullDmg;
       run.stats.bestHit = Math.max(run.stats.bestHit, hullDmg);
@@ -775,6 +820,7 @@
     const need = SB.weaponPowerNeed(run) + SB.WEAPONS[id].power;
     if (need > SB.gunPool(run)) inst.powered = false;
     run.weapons.push(inst);
+    if (!run.stats.weaponTypes.includes(id)) run.stats.weaponTypes.push(id);
     return true;
   };
 
@@ -800,7 +846,7 @@
   };
 
   SB.scrapGain = function (run, base) {
-    const mod = SB.modValue(run, "scrap") || 0;
+    const mod = (SB.modValue(run, "scrap") || 0) + (run.scrapBonus || 0);
     const v = Math.round(base * (1 + mod));
     run.scrap += v;
     run.stats.scrap += v;
@@ -808,7 +854,7 @@
   };
 
   SB.priceOf = function (run, base) {
-    const disc = SB.modValue(run, "discount") || 0;
+    const disc = (SB.modValue(run, "discount") || 0) + (run.discountBonus || 0);
     const asc = run.asc >= 5 ? 0.2 : 0;
     return Math.max(1, Math.round(base * (1 - disc + asc)));
   };
@@ -822,23 +868,76 @@
   };
 
   /* ---------------- 업적 판정 ---------------- */
+  SB.commitTotals = function (run, meta) {
+    const t = (meta.total = meta.total || {});
+    const d = { runs: 1, wins: 0, kills: 0, bosses: 0, dmg: 0, blocked: 0, dodges: 0, fires: 0,
+      ticks: 0, scrap: 0, repairs: 0, events: 0, shops: 0, relics: 0, stormlords: 0 };
+    Object.keys(d).forEach((k) => (t[k] = (t[k] || 0) + d[k]));
+    t.wins += run.won ? 1 : 0;
+    t.kills += run.stats.kills;
+    t.bosses += run.stats.bosses;
+    t.dmg += run.stats.dmgDealt;
+    t.blocked += run.stats.blocked;
+    t.dodges += run.stats.dodges;
+    t.fires += run.stats.firesSet;
+    t.ticks += run.stats.ticks;
+    t.scrap += run.stats.scrap;
+    t.repairs += run.stats.repairs;
+    t.events += run.stats.events;
+    t.shops += run.stats.shops;
+    t.relics += run.relics.length;
+    t.winShips = t.winShips || {};
+    if (run.won) t.winShips[run.shipId] = (t.winShips[run.shipId] || 0) + 1;
+    if (run.won && run.sectorIndex >= 2) t.stormlords = (t.stormlords || 0) + 1;
+  };
+
   SB.checkAchievements = function (run, meta) {
     const st = run.stats;
+    const t = meta.total || {};
     const got = [];
-    const give = (id) => { if (!meta.ach.includes(id)) { meta.ach.push(id); got.push(id); } };
-    if (st.wins >= 1) give("first_blood");
-    if (st.bosses >= 1) give("win_1");
-    if (run.won) give("win_run");
-    if (run.won && run.asc >= 3) give("win_asc3");
-    if (run.won && run.asc >= 8) give("hard_win");
-    if (st.firesSet >= 10) give("burner");
-    if (st.bestHit >= 6) give("sniper");
-    if (st.blocked >= 30) give("shieldwall");
-    if (st.dodges >= 20) give("evade");
-    if (run.relics.length >= 8) give("collector");
-    if (st.crewMax >= 6) give("crewfull");
-    if (st.bosses >= 5) give("boss_rush");
-    if (run.daily && run.won) give("daily");
+    const give = (id, ok) => {
+      if (ok && !meta.ach.includes(id)) { meta.ach.push(id); got.push(id); }
+    };
+    give("first_blood", st.wins >= 1);
+    give("win_1", st.bosses >= 1);
+    give("win_run", run.won);
+    give("win_asc3", run.won && run.asc >= 3);
+    give("win_asc5", run.won && run.asc >= 5);
+    give("win_asc8", run.won && run.asc >= 8);
+    give("no_repair", run.won && st.repairsUsed === 0);
+    give("pacifist", st.peace >= 3);
+    give("burner", (t.fires || 0) >= 20);
+    give("sniper", st.bestHit >= 6);
+    give("shieldwall", (t.blocked || 0) >= 40);
+    give("evade", (t.dodges || 0) >= 25);
+    give("collector", run.relics.length >= 8);
+    give("armada", run.weapons.length >= 4);
+    give("crewfull", st.crewMax >= 6);
+    give("boss_rush", (t.bosses || 0) >= 8);
+    give("daily", run.daily && run.won);
+    give("glass", st.glassKill);
+    give("scholar", (t.events || 0) + st.events >= 15);
+    give("merchant", (t.shops || 0) + st.shops >= 10);
+    give("scrap_hoard", run.scrap >= 300 || st.scrap >= 300);
+    give("tight", st.minHull <= 3 && st.wins > 0);
+    give("flawless", st.bossNoDamage);
+    give("firefighter", (st.fireFought || 0) + (t.fireFought || 0) >= 15);
+    give("patcher", (t.repairs || 0) + st.repairs >= 60);
+    give("weaponsmith", st.weaponTypes.length >= 8);
+    give("deep3", run.sectorIndex >= 2);
+    give("veteran", (meta.runs || 0) >= 10);
+    give("champion", (meta.wins || 0) >= 5);
+    give("centurion", (t.kills || 0) >= 100);
+    give("dmg1000", (t.dmg || 0) >= 1000);
+    give("overkill", st.bestHit >= 10);
+    give("all_ships", t.winShips && Object.keys(t.winShips).length >= 4);
+    give("swarm", st.kills >= 15);
+    give("one_volley", st.oneVolleyKill);
+    give("medic", run.won && st.crewLost === 0);
+    give("explorer", !!st.allSectors);
+    give("storm3", (t.stormlords || 0) >= 3);
+    give("hoarder", (t.relics || 0) >= 30);
+    give("untouchable", st.untouched);
     return got;
   };
 })();

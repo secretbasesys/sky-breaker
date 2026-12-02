@@ -24,6 +24,7 @@ def play(page, ship="amberstone", asc=0):
     guard = 0
     while guard < 600:
         guard += 1
+        page.evaluate("() => { const m=document.querySelector('.modal-wrap:not([hidden]) [data-act=\"modal:0\"]'); if(m) m.click(); }")
         st = page.evaluate("() => ({screen:UI.screen, phase:UI.battle?UI.battle.phase:null, tick:UI.battle?UI.battle.tick:0, enemy:UI.battle?UI.battle.enemy.name:null, eh:UI.battle?UI.battle.enemy.hull:0, hull:UI.battle?UI.battle.hull:0})")
         s = st["screen"]
         if s == "map":

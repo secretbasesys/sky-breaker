@@ -27,7 +27,9 @@ with sync_playwright() as p:
         node = page.query_selector(".node.avail")
         if node:
             node.click()
-            page.wait_for_timeout(500)
+            page.wait_for_timeout(700)
+            page.evaluate("() => { const m=document.querySelector('.modal-wrap:not([hidden]) [data-act=\"modal:0\"]'); if(m) m.click(); }")
+            page.wait_for_timeout(200)
             page.screenshot(path=f"{SHOTS}/q_{tag}_battle.png")
             for i in range(4):
                 btn = page.query_selector('[data-act="volley"]')

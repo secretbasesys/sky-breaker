@@ -7,7 +7,7 @@
 
   const META_KEY = "skybreaker_meta_v1";
   const RUN_KEY = "skybreaker_run_v1";
-  const DEFAULT_META = { ach: [], unlocked: ["amberstone", "gull"], runs: 0, wins: 0, best: { sector: 0, asc: 0 }, settings: { sound: true, music: true, auto: false, speed: 1 } };
+  const DEFAULT_META = { ach: [], unlocked: ["amberstone", "gull"], runs: 0, wins: 0, best: { sector: 0, asc: 0 }, settings: { sound: true, music: true, auto: false, speed: 1 }, total: { runs: 0, wins: 0, kills: 0, bosses: 0, dmg: 0, blocked: 0, dodges: 0, fires: 0, ticks: 0, scrap: 0, repairs: 0, events: 0, shops: 0, relics: 0, stormlords: 0, winShips: {} } };
 
   function loadMeta() {
     try {
@@ -202,7 +202,7 @@
           <svg class="map-lines" viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>
           ${nodesHtml}
         </div>
-        <div class="map-hint">${hint}</div>
+        <div class="map-hint">${hint}${run.dailyMods ? "<br><span style=\"color:#79b6c9\">오늘의 조건</span> " + run.dailyMods.map((m) => `<b>${m.name}</b> ${m.desc}`).join(" · ") : ""}</div>
         <div class="map-bottom"><div style="flex:1">
           <div class="map-tabs">
             ${[["crew", "선원"], ["weapon", "무기"], ["relic", "유물"], ["ship", "함선"]].map(([k, n]) => `<div class="tab ${UI.mapTab === k ? "on" : ""}" data-act="maptab:${k}">${n}</div>`).join("")}
@@ -310,9 +310,9 @@
         <img src="${SB.img(d.icon)}" alt="">
         <div class="wn">${d.name}</div>
         <div class="wchg">${pipRow(Math.min(inst.charge, need), need, need)}</div>
-        <div class="wpow">${d.power}</div>
+        <div class="wpow">${d.drone ? "자율" : d.power}</div>
         <div class="wfire">${d.tags.includes("repair") ? "수리" : d.tags.includes("buff") ? "회피" : "피해 " + d.dmg + (d.shots > 1 ? "×" + d.shots : "")}</div>
-        <button class="wtoggle" data-act="weapon:${i}" title="동력 ${d.power}">${on ? (willFire ? "발사" : "장전") : "꺼짐"}</button>
+        <button class="wtoggle" data-act="weapon:${i}" title="${d.drone ? "드론은 동력 없이 작동합니다" : "동력 " + d.power}">${d.drone ? (willFire ? "발사" : "자율") : on ? (willFire ? "발사" : "장전") : "꺼짐"}</button>
       </div>`;
     }).join("");
 
@@ -464,6 +464,11 @@
     }
     const baseScrap = def.scrap || 18;
     UI.lastGain = SB.scrapGain(run, ctx.elite ? Math.round(baseScrap * 1.35) : baseScrap);
+    if (def.boss && run.hull < run.hullMax) {
+      const heal = Math.min(6, run.hullMax - run.hull);
+      run.hull += heal;
+      toast("보스 격침 — 선체 +" + heal);
+    }
     const isBoss = !!def.boss;
     const relics = isBoss ? SB.rollRelicChoices(run, 3) : b.enemy.elite ? SB.rollRelicChoices(run, 2) : null;
     const weapons = SB.rollWeaponChoices(run, 3, { rarityBoost: isBoss });
@@ -501,6 +506,7 @@
       meta.best.sector = Math.max(meta.best.sector || 0, run.sectorIndex + 1);
       if (run.won) meta.best.asc = Math.max(meta.best.asc || 0, run.asc);
     }
+    SB.commitTotals(run, meta);
     const got = SB.checkAchievements(run, meta);
     got.forEach((id) => {
       const a = SB.ACH.find((x) => x.id === id);
@@ -588,6 +594,13 @@
     if (!c) return;
     if (c.req && c.req.scrap && run.scrap < c.req.scrap) { toast("잔해가 부족합니다"); return; }
     UI.event = null;
+    run.stats.events = (run.stats.events || 0) + 1;
+    run.stats.eventSectors = run.stats.eventSectors || [];
+    if (!run.stats.eventSectors.includes(run.map.sector.id)) run.stats.eventSectors.push(run.map.sector.id);
+    if (run.stats.eventSectors.length >= 3) run.stats.allSectors = true;
+    const hadBattle = (ev.choices || []).some((c) => (c.fx || []).some((f) => f.t === "battle"));
+    const pickedBattle = (c.fx || []).some((f) => f.t === "battle");
+    if (hadBattle && !pickedBattle) run.stats.peace = (run.stats.peace || 0) + 1;
     let pendingBattle = null;
     sbAutoStop();
     (c.fx || []).forEach((fx) => {
@@ -646,6 +659,7 @@
   /* ---------- 상점 ---------- */
   function enterShop(node) {
     const run = UI.run;
+    run.stats.shops = (run.stats.shops || 0) + 1;
     if (!node.shop) {
       node.shop = {
         weapons: SB.rollWeaponChoices(run, 3).map((w) => w.id),
@@ -814,6 +828,17 @@
     UI.screen = "battle";
     UI.auto = !!UI.meta.settings.auto;
     render();
+    if (!UI.meta.seenTutorial) {
+      UI.meta.seenTutorial = true;
+      saveMeta();
+      setTimeout(() => {
+        modal("전투는 이렇게", `<b>1. 구획을 탭</b>해 동력을 −/+ 로 나눕니다.<br>
+          <b>2. 적 구획을 탭</b>해 표적을 정합니다.<br>
+          <b>3. 무기 행의 장전</b>을 켜면 충전이 시작됩니다.<br>
+          <b>4. 일제사격</b>을 누르면 충전된 무기가 발사되고, 적의 예고 사격도 같은 박자에 해소됩니다.<br><br>
+          오른쪽 위 <b>?</b> 버튼에서 언제든 다시 볼 수 있습니다.`, [{ label: "출항!" }]);
+      }, 320);
+    }
     if (UI.auto) scheduleAuto();
   }
 
@@ -973,7 +998,9 @@
     },
     buyheal: () => {
       if (!SB.pay(UI.run, 30)) return;
-      UI.run.hull = Math.min(UI.run.hullMax, UI.run.hull + 10); sfx("repair"); toast("선체 +10"); render();
+      UI.run.hull = Math.min(UI.run.hullMax, UI.run.hull + 10);
+      UI.run.stats.repairsUsed = (UI.run.stats.repairsUsed || 0) + 1;
+      sfx("repair"); toast("선체 +10"); render();
     },
     buyfix: () => {
       if (!SB.pay(UI.run, 26)) return;
@@ -985,7 +1012,9 @@
       if (a === "hull") {
         const c = SB.priceOf(run, 26);
         if (!SB.pay(run, c)) return;
-        run.hull = Math.min(run.hullMax, run.hull + 12); sfx("repair"); toast("선체 +12");
+        run.hull = Math.min(run.hullMax, run.hull + 12);
+        run.stats.repairsUsed = (run.stats.repairsUsed || 0) + 1;
+        sfx("repair"); toast("선체 +12");
       } else if (a === "fix") {
         const c = SB.priceOf(run, 30);
         if (!SB.pay(run, c)) return;
@@ -1058,7 +1087,14 @@
 
   function startRun(daily, seed, shipId) {
     const id = shipId || UI.shipPick || "amberstone";
-    const run = SB.newRun(id, UI.asc, { seed: seed || String(Date.now()), daily: !!daily });
+    const seedStr = seed || String(Date.now());
+    let modIds = [];
+    if (daily) {
+      const rng = SB.newRng(SB.hashSeed(seedStr + "-mods"));
+      const pool = SB.shuffle(rng, SB.DAILY_MODS.map((m) => m.id));
+      modIds = pool.slice(0, 3);
+    }
+    const run = SB.newRun(id, UI.asc, { seed: seedStr, daily: !!daily, modIds });
     UI.run = run;
     UI.battle = null; UI.reward = null; UI.event = null;
     UI.auto = !!UI.meta.settings.auto;

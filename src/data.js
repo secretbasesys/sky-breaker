@@ -1,7 +1,7 @@
 /* ==== data.js — 스카이 브레이커 콘텐츠 ==== */
 window.SB = window.SB || {};
 
-SB.VERSION = "1.0.0";
+SB.VERSION = "1.1.0";
 
 SB.ROOMS = [
   { id: "helm", name: "조타실", icon: "s_helm", short: "조타", desc: "동력 1당 회피 +6%" },
@@ -101,6 +101,9 @@ SB.WEAPONS = {
   w_skybreaker: { id: "w_skybreaker", name: "천공 절단포", icon: "w_beam", power: 4, charge: 4, dmg: 7, shots: 1, tags: ["pierce", "hull"], rarity: 4, price: 120, desc: "하늘을 가르는 마지막 한 발." },
   w_tempest: { id: "w_tempest", name: "폭풍우 포", icon: "w_bolt", power: 3, charge: 3, dmg: 1, shots: 1, tags: ["aoe", "fire", "pierce"], rarity: 4, price: 115, desc: "모든 구획에 불을 뿌린다." },
   w_leviathan: { id: "w_leviathan", name: "리바이어던 작살", icon: "w_harpoon", power: 3, charge: 5, dmg: 6, shots: 1, tags: ["precise", "hull"], rarity: 4, price: 118, desc: "괴수를 잡던 작살. 지금은 함선을 잡는다." },
+  d_scout: { id: "d_scout", name: "정찰 드론", icon: "d_scout", power: 0, charge: 3, dmg: 1, shots: 2, tags: ["precise", "drone"], rarity: 2, price: 64, desc: "동력 없이 스스로 뜬다. 피할 수 없는 두 발.", drone: true },
+  d_bomber: { id: "d_bomber", name: "폭탄 드론", icon: "d_bomber", power: 0, charge: 4, dmg: 2, shots: 1, tags: ["fire", "breach", "drone"], rarity: 3, price: 78, desc: "적 구획에 붙어 터진다. 불과 파공을 남긴다.", drone: true },
+  d_ward: { id: "d_ward", name: "수호 드론", icon: "d_ward", power: 0, charge: 3, dmg: 0, shots: 0, tags: ["wardAdd", "drone"], rarity: 3, price: 74, desc: "발사할 때마다 우리 방벽 +1층.", drone: true },
   w_eternal: { id: "w_eternal", name: "영원의 노심", icon: "r_crystal", power: 4, charge: 3, dmg: 3, shots: 2, tags: ["pierce", "fire"], rarity: 4, price: 125, desc: "식지 않는 에테르가 두 번 터진다." },
 };
 SB.WLIST = Object.values(SB.WEAPONS);
@@ -125,6 +128,14 @@ SB.RELICS = {
   r_heart: { id: "r_heart", name: "황동 심장", icon: "r_heart", desc: "선체 30% 이하일 때 받는 피해 -1", mod: { lastStand: 1 } },
   r_hammer: { id: "r_hammer", name: "대장간 망치", icon: "r_hammer", desc: "구획 수리 +1칸", mod: { repair: 1 } },
   r_rope: { id: "r_rope", name: "단단한 밧줄", icon: "r_rope", desc: "파공이 매 박자 1씩 스스로 메워진다", mod: { breachFix: 1 } },
+  r_lens: { id: "r_lens", name: "정밀 렌즈", icon: "r_lens", desc: "정밀 무기(회피 무시) 피해 +1", mod: { preciseDmg: 1 } },
+  r_flame: { id: "r_flame", name: "꺼지지 않는 불씨", icon: "r_flame", desc: "적 화재가 매 박자 구획 1칸을 더 태운다", mod: { fireDmg: 1 } },
+  r_skull: { id: "r_skull", name: "해골 뱃머리", icon: "r_skull", desc: "적 선체 최대 -12%", mod: { enemyHp: 0.12 } },
+  r_wheel: { id: "r_wheel", name: "예비 조타륜", icon: "r_wheel", desc: "회피 +10%", mod: { evasion: 10 } },
+  r_scale: { id: "r_scale", name: "황동 저울", icon: "r_scale", desc: "선체 최대 +4 · 회피 -3%", mod: { hull: 4, evasion: -3 } },
+  r_key: { id: "r_key", name: "태엽 열쇠", icon: "r_key", desc: "전투 시작 시 증기 +2", mod: { steamStart: 2 } },
+  r_book: { id: "r_book", name: "항해 일지", icon: "r_book", desc: "사건 잔해 +20% · 상점 10% 할인", mod: { eventScrap: 0.2, discount: 0.1 } },
+  r_star: { id: "r_star", name: "길잡이 별", icon: "r_star", desc: "전투 시작 시 모든 무기 충전 +1", mod: { startCharge: 1 } },
 };
 SB.RLIST = Object.values(SB.RELICS);
 
@@ -198,19 +209,42 @@ SB.ACH = [
   { id: "win_1", name: "구역 돌파", desc: "첫 구역의 보스를 쓰러뜨렸다.", icon: "n_boss", unlock: "ironside" },
   { id: "win_run", name: "하늘을 건넌 자", desc: "폭풍 군주를 쓰러뜨렸다.", icon: "b_stormlord" },
   { id: "win_asc3", name: "거센 바람을 뚫고", desc: "승천 3 이상에서 항해를 마쳤다.", icon: "r_wing", unlock: "swan" },
-  { id: "no_repair", name: "무결점 항해", desc: "정비소 없이 한 구역을 통과했다.", icon: "s_workshop" },
-  { id: "pacifist", name: "설득의 달인", desc: "사건에서 전투 3번을 피했다.", icon: "r_mask" },
-  { id: "burner", name: "불을 다루는 자", desc: "화재로 적 구획 10칸을 태웠다.", icon: "w_flame" },
-  { id: "sniper", name: "한 발의 정밀", desc: "단일 사격으로 6 피해를 넣었다.", icon: "w_cannon" },
-  { id: "shieldwall", name: "철벽", desc: "방벽으로 30발을 막았다.", icon: "s_ward" },
-  { id: "evade", name: "바람처럼", desc: "회피 20번 성공.", icon: "r_feather" },
+  { id: "win_asc5", name: "폭풍의 문을 열고", desc: "승천 5 이상에서 항해를 마쳤다.", icon: "r_bottle" },
+  { id: "win_asc8", name: "군주의 왕관", desc: "승천 8에서 폭풍 군주를 쓰러뜨렸다.", icon: "b_stormlord" },
+  { id: "no_repair", name: "무결점 항해", desc: "선체를 한 번도 사지 않고 완주했다.", icon: "s_workshop" },
+  { id: "pacifist", name: "설득의 달인", desc: "사건에서 전투를 3번 피했다.", icon: "r_mask" },
+  { id: "burner", name: "불을 다루는 자", desc: "화재로 적 구획 20칸을 태웠다.", icon: "w_flame" },
+  { id: "sniper", name: "한 발의 정밀", desc: "단일 사격으로 6 피해를 넣었다.", icon: "w_rail" },
+  { id: "shieldwall", name: "철벽", desc: "방벽으로 40발을 막았다.", icon: "s_ward" },
+  { id: "evade", name: "바람처럼", desc: "회피 25번 성공.", icon: "r_feather" },
   { id: "collector", name: "유물 수집가", desc: "유물 8개를 모은 채 항해했다.", icon: "r_crystal" },
-  { id: "armada", name: "무기고", desc: "무기 3문을 장전한 채 전투했다.", icon: "s_gun" },
+  { id: "armada", name: "무기고", desc: "무기 4문을 장전한 채 전투했다.", icon: "s_gun" },
   { id: "crewfull", name: "만선", desc: "선원 6명을 태웠다.", icon: "c_engineer" },
-  { id: "boss_rush", name: "보스 사냥꾼", desc: "보스 5척을 격침했다.", icon: "n_boss" },
+  { id: "boss_rush", name: "보스 사냥꾼", desc: "보스 8척을 격침했다.", icon: "n_boss" },
   { id: "daily", name: "오늘의 항해", desc: "오늘의 항해를 완료했다.", icon: "r_hourglass" },
-  { id: "hard_win", name: "군주 사냥", desc: "승천 8에서 폭풍 군주를 쓰러뜨렸다.", icon: "b_stormlord" },
   { id: "glass", name: "유리 대포", desc: "유리 대포로 마지막 일격을 넣었다.", icon: "w_beam" },
+  { id: "scholar", name: "사건 연구가", desc: "사건을 15번 마주쳤다.", icon: "n_event" },
+  { id: "merchant", name: "상인의 벗", desc: "상점을 10번 들렀다.", icon: "n_shop" },
+  { id: "scrap_hoard", name: "잔해 부자", desc: "한 항해에서 잔해 300을 모았다.", icon: "r_coin" },
+  { id: "tight", name: "위기일발", desc: "선체 3 이하로 살아남아 전투를 이겼다.", icon: "r_heart" },
+  { id: "flawless", name: "흠집 없는 보스전", desc: "보스전에서 선체 피해 0으로 이겼다.", icon: "s_hull" },
+  { id: "firefighter", name: "소방수", desc: "화재를 15번 껐다.", icon: "w_molten" },
+  { id: "patcher", name: "땜장이", desc: "구획을 60칸 수리했다.", icon: "r_hammer" },
+  { id: "weaponsmith", name: "무기 장인", desc: "무기 8종을 다뤄 봤다.", icon: "w_chain" },
+  { id: "deep3", name: "황동 심연", desc: "3구역에 도달했다.", icon: "bg_s3" },
+  { id: "veteran", name: "노련한 항해자", desc: "항해를 10번 시작했다.", icon: "r_compass" },
+  { id: "champion", name: "하늘의 챔피언", desc: "항해를 5번 완주했다.", icon: "r_wing" },
+  { id: "centurion", name: "백전노장", desc: "적 함선 100척을 격침했다.", icon: "e_dread" },
+  { id: "dmg1000", name: "천의 피해", desc: "누적 피해 1000을 넣었다.", icon: "w_lance" },
+  { id: "overkill", name: "과잉 살상", desc: "한 발로 10 피해를 넣었다.", icon: "w_skybreaker" },
+  { id: "all_ships", name: "함대 사령관", desc: "함선 4척으로 각각 완주했다.", icon: "ship_swan" },
+  { id: "swarm", name: "연전연승", desc: "한 항해에서 15척을 격침했다.", icon: "n_elite" },
+  { id: "one_volley", name: "일격", desc: "첫 일제사격으로 적을 격침했다.", icon: "w_gatling" },
+  { id: "medic", name: "의무관의 손", desc: "선원을 잃지 않고 완주했다.", icon: "c_medic" },
+  { id: "explorer", name: "군도 탐험가", desc: "세 구역의 사건을 모두 겪었다.", icon: "bg_map" },
+  { id: "storm3", name: "폭풍 사냥", desc: "폭풍 군주를 3번 쓰러뜨렸다.", icon: "b_stormlord" },
+  { id: "hoarder", name: "유물 박물관", desc: "누적 유물 30개를 모았다.", icon: "r_lantern" },
+  { id: "untouchable", name: "무피격", desc: "한 전투에서 피해를 한 번도 받지 않았다.", icon: "r_spyglass" },
 ];
 
 /* ---------------- 사건 ---------------- */
@@ -352,6 +386,78 @@ SB.EVENTS = [
     ],
   },
   {
+    id: "caravan", art: "ev_caravan", title: "떠돌이 대상단", sector: [1, 2],
+    text: "비공정에 매달린 나무 마차들이 줄을 잇는다. 상인들이 손을 흔들고, 아이들이 돛대에 매달린 등불을 신기하게 올려다본다.",
+    choices: [
+      { label: "호위를 맡는다", sub: "잔해 +30 · 선체 -2", fx: [{ t: "scrap", v: 30 }, { t: "hull", v: -2 }] },
+      { label: "물물교환을 한다", sub: "잔해 -15 · 유물 획득", fx: [{ t: "scrap", v: -15 }, { t: "relic" }], req: { scrap: 15 } },
+      { label: "따라가며 쉰다", sub: "선원 체력 +2", fx: [{ t: "crewHp", v: 2 }] },
+    ],
+  },
+  {
+    id: "prison", art: "ev_prison", title: "하늘 감옥", sector: [2, 3],
+    text: "철창이 매달린 감옥 바지선이 안개를 가른다. 창살 너머로 누군가 조용히 손을 흔든다.",
+    choices: [
+      { label: "죄수를 구한다", sub: "선원 합류 · 선체 -3", fx: [{ t: "crew" }, { t: "hull", v: -3 }] },
+      { label: "현상금을 받는다", sub: "잔해 +34", fx: [{ t: "scrap", v: 34 }] },
+      { label: "모른 척 지나간다", sub: "아무 일도 없다", fx: [] },
+    ],
+  },
+  {
+    id: "ruins", art: "ev_ruins", title: "고대 유적", sector: [2, 3],
+    text: "이끼에 덮인 석문이 천천히 회전한다. 문 너머로 청록빛이 새어 나오고, 공기가 무겁다.",
+    choices: [
+      { label: "문을 통과한다", sub: "유물 획득 · 선체 -2", fx: [{ t: "relic" }, { t: "hull", v: -2 }] },
+      { label: "구조를 연구한다", sub: "계통 최대 +1", fx: [{ t: "upgrade", sys: "ward" }] },
+      { label: "바깥에서 쉰다", sub: "선원 체력 +2 · 선체 +2", fx: [{ t: "crewHp", v: 2 }, { t: "hull", v: 2 }] },
+    ],
+  },
+  {
+    id: "kraken", art: "ev_kraken", title: "하늘 크라켄", sector: [2, 3],
+    text: "구름이 부풀어 오르고, 거대한 촉수가 배 아래를 감싼다. 촉수 사이로 축축한 빛이 번뜩인다.",
+    choices: [
+      { label: "촉수를 공격한다", sub: "정예 전투 · 잔해 +40", fx: [{ t: "battle", elite: true }, { t: "scrap", v: 40 }] },
+      { label: "먹이를 던진다", sub: "잔해 -20 · 무사히 통과", fx: [{ t: "scrap", v: -20 }], req: { scrap: 20 } },
+      { label: "전속력으로 도주", sub: "선체 -3", fx: [{ t: "hull", v: -3 }] },
+    ],
+  },
+  {
+    id: "festival", art: "ev_festival", title: "부유섬 축제", sector: [1, 2],
+    text: "밤하늘에 등불이 떠 있다. 섬마다 음악이 흐르고, 취한 조타수들이 배를 흔들며 노래한다.",
+    choices: [
+      { label: "축제에 끼어든다", sub: "잔해 +18 · 선원 체력 +2", fx: [{ t: "scrap", v: 18 }, { t: "crewHp", v: 2 }] },
+      { label: "유물 경매에 참여한다", sub: "잔해 -45 · 유물 획득", fx: [{ t: "scrap", v: -45 }, { t: "relic" }], req: { scrap: 45 } },
+      { label: "구경만 한다", sub: "잔해 +8", fx: [{ t: "scrap", v: 8 }] },
+    ],
+  },
+  {
+    id: "smuggler", art: "ev_smuggler", title: "밀수선", sector: [2, 3],
+    text: "전등을 끈 배가 나란히 붙는다. 어두운 선창에서 밀봉된 상자가 빛을 반사한다.",
+    choices: [
+      { label: "밀수품을 산다", sub: "잔해 -35 · 무기 획득", fx: [{ t: "scrap", v: -35 }, { t: "weapon" }], req: { scrap: 35 } },
+      { label: "당국에 신고한다", sub: "잔해 +26", fx: [{ t: "scrap", v: 26 }] },
+      { label: "동행을 제안한다", sub: "선체 +3", fx: [{ t: "hull", v: 3 }] },
+    ],
+  },
+  {
+    id: "veteran", art: "ev_caravan", title: "은퇴한 항해사", sector: [2, 3],
+    text: "작은 섬의 정자에 늙은 항해사가 앉아 있다. 벽에는 지워진 항로도들이 빼곡하다.",
+    choices: [
+      { label: "항로를 묻는다", sub: "조타실 최대 +1", fx: [{ t: "upgrade", sys: "helm" }] },
+      { label: "술을 나눈다", sub: "선원 체력 +3", fx: [{ t: "crewHp", v: 3 }] },
+      { label: "장비를 산다", sub: "잔해 -30 · 유물 획득", fx: [{ t: "scrap", v: -30 }, { t: "relic" }], req: { scrap: 30 } },
+    ],
+  },
+  {
+    id: "etherstorm", art: "ev_storm", title: "에테르 폭풍", sector: [2, 3],
+    text: "청록빛 번개가 구름 사이를 기어다닌다. 돛대의 에테르가 노랗게 타오르며 노래하듯 울린다.",
+    choices: [
+      { label: "폭풍을 관측한다", sub: "잔해 +22 · 증기 +3", fx: [{ t: "scrap", v: 22 }, { t: "steamNext", v: 3 }] },
+      { label: "뚫고 지나간다", sub: "선체 -4 · 반응로 +1", fx: [{ t: "hull", v: -4 }, { t: "upgrade", sys: "reactor" }] },
+      { label: "돛을 접고 기다린다", sub: "모든 구획 수리", fx: [{ t: "repairAll" }] },
+    ],
+  },
+  {
     id: "vortex", art: "ev_storm", title: "천둥 소용돌이", sector: [2, 3],
     text: "구름이 소용돌이친다. 중심에 철갑선의 윤곽이 보인다. 그 배는 이곳을 지키는 자다.",
     choices: [
@@ -377,6 +483,21 @@ SB.NODE_INFO = {
   repair: { icon: "n_repair", name: "정비소", color: "#6fae7a" },
   boss: { icon: "n_boss", name: "보스", color: "#e05a5a" },
 };
+
+SB.DAILY_MODS = [
+  { id: "hp", name: "두꺼운 장갑", desc: "적 선체 +15%", apply: (r) => { r.enemyHpBonus = 0.15; } },
+  { id: "evade", name: "안개", desc: "적 회피 +8%", apply: (r) => { r.enemyEvadeBonus = 8; } },
+  { id: "hull", name: "낡은 선체", desc: "시작 선체 -5", apply: (r) => { r.hullMax -= 5; r.hull -= 5; } },
+  { id: "rich", name: "풍요", desc: "시작 잔해 +30", apply: (r) => { r.scrap += 30; } },
+  { id: "sale", name: "축제 시장", desc: "상점 20% 할인", apply: (r) => { r.discountBonus = 0.2; } },
+  { id: "slow", name: "무거운 화약", desc: "모든 무기 충전 +1", apply: (r) => { r.chargePenalty = 1; } },
+  { id: "fire", name: "마른 바람", desc: "화재 피해 +1", apply: (r) => { r.fireBonus = 1; } },
+  { id: "elite", name: "긴장", desc: "정예 1개 추가", apply: (r) => { r.extraElite = 1; } },
+  { id: "relic", name: "행운", desc: "유물 1개를 들고 출항", apply: (r) => { const p = SB.rollRelicChoices(r, 1); if (p[0]) SB.addRelic(r, p[0].id); } },
+  { id: "reactor", name: "과열 노심", desc: "반응로 +1 · 선체 -6", apply: (r) => { r.reactor += 1; r.hullMax -= 6; r.hull -= 6; } },
+  { id: "greed", name: "탐욕", desc: "잔해 획득 +25% · 적 선체 +10%", apply: (r) => { r.scrapBonus = 0.25; r.enemyHpBonus = 0.1; } },
+  { id: "quiet", name: "고요", desc: "적 피해 -1 · 잔해 -15", apply: (r) => { r.enemyDmgMod = -1; r.scrap = Math.max(0, r.scrap - 15); } },
+];
 
 SB.TIPS = [
   "동력은 반응로에서 나옵니다. 조타·방벽·포대·보일러·정비실에 나눠 배분하세요.",
