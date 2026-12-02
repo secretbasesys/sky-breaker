@@ -33,6 +33,14 @@
     const t = $("#toast");
     if (!t) return;
     t.textContent = msg;
+    // 전투 중에는 상단 상태 바·적 함선 패널을 가리지 않도록 하늘 띠 위쪽에 띄운다.
+    const lane = UI.screen === "battle" ? document.querySelector(".lane") : null;
+    if (lane) {
+      const r = lane.getBoundingClientRect();
+      t.style.top = Math.round(r.top + 6) + "px";
+    } else {
+      t.style.top = "";
+    }
     t.classList.add("show");
     clearTimeout(toast._t);
     toast._t = setTimeout(() => t.classList.remove("show"), ms || 1700);
@@ -390,11 +398,13 @@
     const willFire = b.weapons.some((inst, i) => run.weapons[i].powered && inst.charge + 1 >= SB.chargeTicks(run, inst.id));
     const log = b.log.slice(-2).reverse().map((l) => `<div class="${l.t[0]}">${esc(l.msg)}</div>`).join("");
 
-    const sky = run.map.sector.id === 2
+    const sid = run.map.sector.id;
+    const sky = sid === 2
       ? "radial-gradient(120% 80% at 50% 10%, #6b7f9e 0%, #405672 40%, #24344a 75%, #131c2a 100%)"
-      : run.map.sector.id === 3
+      : sid === 3
       ? "radial-gradient(120% 80% at 50% 10%, #b06a45 0%, #7a3f30 40%, #3d201c 75%, #1a0e0c 100%)"
       : "radial-gradient(120% 80% at 50% 10%, #f2cc7b 0%, #d9a45f 40%, #9b7550 75%, #4a3a30 100%)";
+    const isle = sid === 1 ? "sky_isle_a" : "sky_isle_b";
     return `<div class="battle" style="--sky:${sky}">
       <img class="battle-bg" src="${SB.img(run.map.sector.bg)}" alt=""><div class="battle-shade"></div>
       <div class="bt-top">
@@ -419,11 +429,20 @@
         <div class="ep-rooms">${enemyRooms}</div>
         <div class="tele">${teleRows || '<div class="tele-row" style="opacity:.55">적 포문이 침묵하고 있다.</div>'}</div>
       </div>
-      <div class="lane">
+      <div class="lane s${sid}">
+        <div class="sky-far" style="background-image:url('${SB.img(run.map.sector.bg)}')"></div>
+        <div class="sky-haze"></div>
+        <img class="sky-isle" src="${SB.img(isle)}" alt="">
+        <img class="sky-wisp w1" src="${SB.img("sky_wisp_a")}" alt="">
+        <img class="sky-cloud c1" src="${SB.img("sky_cloud_c")}" alt="">
+        <img class="sky-wisp w2" src="${SB.img("sky_wisp_b")}" alt="">
+        <img class="sky-cloud c2" src="${SB.img("sky_cloud_b")}" alt="">
+        <img class="sky-cloud c3" src="${SB.img("sky_cloud_a")}" alt="">
+        <img class="sky-cloud c2 c2b" src="${SB.img("sky_cloud_c")}" alt="">
+        <img class="sky-cloud c3 c3b" src="${SB.img("sky_cloud_b")}" alt="">
+        <div class="speedline l1"></div>
+        <div class="speedline l2"></div>
         <div class="sea"></div>
-        <div class="cloud" style="left:8%;bottom:12px;width:46px"></div>
-        <div class="cloud" style="left:52%;bottom:4px;width:70px"></div>
-        <div class="cloud" style="right:6%;bottom:16px;width:38px"></div>
         <img class="ship us" src="${SB.img(SB.SHIP[run.shipId].sprite)}" alt="">
         <img class="ship them" src="${SB.img(E.sprite)}" alt="">
       </div>
