@@ -476,6 +476,7 @@ b, .num { font-variant-numeric: tabular-nums; }
 /* ---------- 작은 화면 ---------- */
 @media (max-height: 720px) {
   body { font-size: 12px; }
+  .toast { bottom: 84px; font-size: 10px; padding: 6px 10px; }
   .lane { height: 62px; }
   .lane img.ship { height: 46px; bottom: 10px; }
   .rooms .room { min-height: 46px; }
