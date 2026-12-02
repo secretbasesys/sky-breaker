@@ -870,6 +870,9 @@ SB.ACH = [
   { id: "storm3", name: "폭풍 사냥", desc: "폭풍 군주를 3번 쓰러뜨렸다.", icon: "b_stormlord" },
   { id: "hoarder", name: "유물 박물관", desc: "누적 유물 30개를 모았다.", icon: "r_lantern" },
   { id: "untouchable", name: "무피격", desc: "한 전투에서 피해를 한 번도 받지 않았다.", icon: "r_spyglass" },
+  { id: "drone2", name: "격납고장", desc: "드론 2종을 운용해 봤다.", icon: "d_scout" },
+  { id: "shipmod", name: "개조 공학", desc: "함선 개조를 완료했다.", icon: "r_gear" },
+  { id: "relic12", name: "유물 진열장", desc: "한 항해에서 유물 12개를 모았다.", icon: "r_lantern" },
 ];
 
 /* ---------------- 사건 ---------------- */
@@ -1167,8 +1170,8 @@ SB.EVENTS = [
 
 /* ---------------- 구역 ---------------- */
 SB.SECTORS = [
-  { id: 1, name: "서풍 군도", bg: "bg_s1", sub: "따뜻한 바람과 부유섬의 사슬", enemies: ["e_patrol", "e_skiff", "e_kite", "e_gull", "e_ram"], elites: ["e_zeppelin"], boss: "b_corsairking" },
-  { id: 2, name: "천둥 협곡", bg: "bg_s2", sub: "번개가 섬과 섬을 잇는 곳", enemies: ["e_stormship", "e_jelly", "e_wasp", "e_manta", "e_whale", "e_patrol2", "e_gull2"], elites: ["e_corsair"], boss: "b_tempest" },
+  { id: 1, name: "서풍 군도", bg: "bg_s1", sub: "따뜻한 바람과 부유섬의 사슬", enemies: ["e_patrol", "e_skiff", "e_kite", "e_gull", "e_ram"], elites: ["e_corsair"], boss: "b_corsairking" },
+  { id: 2, name: "천둥 협곡", bg: "bg_s2", sub: "번개가 섬과 섬을 잇는 곳", enemies: ["e_stormship", "e_jelly", "e_wasp", "e_manta", "e_whale", "e_patrol2", "e_gull2"], elites: ["e_zeppelin"], boss: "b_tempest" },
   { id: 3, name: "황동 심연", bg: "bg_s3", sub: "고대 기계가 잠든 붉은 구름", enemies: ["e_automaton", "e_dread", "e_skiff2", "e_manta", "e_stormship"], elites: ["e_zeppelin", "e_leviathan"], boss: "b_stormlord" },
 ];
 
@@ -1294,6 +1297,7 @@ SB.TIPS = [
       run.crew.push(SB.makeCrew(cls, names[i % names.length], defaultRoomFor(cls)));
     });
     run.stats.crewMax = run.crew.length;
+    run.stats.droneTypes = run.weapons.filter((w) => SB.WEAPONS[w.id].drone).map((w) => w.id);
     // 함선 특성
     ship.perks.forEach((p) => SB.applyPerk(run, p));
     if (opts.modIds && opts.modIds.length) {
@@ -2089,6 +2093,10 @@ SB.TIPS = [
     if (need > SB.gunPool(run)) inst.powered = false;
     run.weapons.push(inst);
     if (!run.stats.weaponTypes.includes(id)) run.stats.weaponTypes.push(id);
+    if (SB.WEAPONS[id].drone) {
+      run.stats.droneTypes = run.stats.droneTypes || [];
+      if (!run.stats.droneTypes.includes(id)) run.stats.droneTypes.push(id);
+    }
     return true;
   };
 
@@ -2154,6 +2162,8 @@ SB.TIPS = [
     t.events += run.stats.events;
     t.shops += run.stats.shops;
     t.relics += run.relics.length;
+    t.droneTypes = t.droneTypes || [];
+    (run.stats.droneTypes || []).forEach((id) => { if (!t.droneTypes.includes(id)) t.droneTypes.push(id); });
     t.winShips = t.winShips || {};
     if (run.won) t.winShips[run.shipId] = (t.winShips[run.shipId] || 0) + 1;
     if (run.won && run.sectorIndex >= 2) t.stormlords = (t.stormlords || 0) + 1;
@@ -2206,6 +2216,9 @@ SB.TIPS = [
     give("storm3", (t.stormlords || 0) >= 3);
     give("hoarder", (t.relics || 0) >= 30);
     give("untouchable", st.untouched);
+    give("drone2", ((t.droneTypes || []).length) >= 2);
+    give("shipmod", !!run.shipMod);
+    give("relic12", run.relics.length >= 12);
     return got;
   };
 })();
@@ -2615,7 +2628,7 @@ SB.TIPS = [
           <svg class="map-lines" viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>
           ${nodesHtml}
         </div>
-        <div class="map-hint">${hint}${run.dailyMods ? "<br><span style=\"color:#79b6c9\">오늘의 조건</span> " + run.dailyMods.map((m) => `<b>${m.name}</b> ${m.desc}`).join(" · ") : ""}</div>
+        <div class="map-hint">${hint}${run.refitHeal > 0 && run.col < 0 ? `<br><span style="color:#8fd08a">구역 정비 지원 — 선체 +${run.refitHeal} · 구획 1칸 수리 완료</span>` : ""}${run.dailyMods ? "<br><span style=\"color:#79b6c9\">오늘의 조건</span> " + run.dailyMods.map((m) => `<b>${m.name}</b> ${m.desc}`).join(" · ") : ""}</div>
         <div class="map-bottom"><div style="flex:1">
           <div class="map-tabs">
             ${[["crew", "선원"], ["weapon", "무기"], ["relic", "유물"], ["ship", "함선"]].map(([k, n]) => `<div class="tab ${UI.mapTab === k ? "on" : ""}" data-act="maptab:${k}">${n}</div>`).join("")}
@@ -2644,7 +2657,7 @@ SB.TIPS = [
       return run.relics.map((id) => { const r = SB.RELICS[id]; return `<div class="inv-row"><img src="${SB.img(r.icon)}" alt=""><div class="grow"><div class="nm">${r.name}</div><div class="ds">${r.desc}</div></div></div>`; }).join("");
     }
     const ship = SB.SHIP[run.shipId];
-    const perkRow = `<div class="inv-row"><img src="${SB.img("ui_emblem")}" alt=""><div class="grow"><div class="nm">${ship.name} <span class="tiny muted">고유 성능</span></div><div class="ds"><b style="color:#ffe6b8">◆ ${ship.perkName}</b> ${ship.perkDesc}${run.shipMod ? ` · <span style="color:#8fd08a">개조: ${ship.mod.name}</span>` : ""}</div></div></div>`;
+    const perkRow = `<div class="inv-row"><img src="${SB.img("ui_emblem")}" alt=""><div class="grow"><div class="nm">${ship.name} <span class="tiny muted">고유 성능</span></div><div class="ds"><b style="color:#ffe6b8">◆ ${ship.perkName}</b> ${ship.perkDesc}${run.shipMod ? ` · <span style="color:#8fd08a">개조: ${ship.mod.name}</span>` : ` · <span style="color:#e8b34a">개조 가능: ${ship.mod.name} (정비소 ${ship.mod.cost})</span>`}</div></div></div>`;
     return perkRow + SB.ROOMS.map((r) => {
       const dmg = run.systems[r.id].dmg;
       return `<div class="inv-row"><img src="${SB.img(r.icon)}" alt=""><div class="grow"><div class="nm">${r.name} <span class="tiny muted">최대 ${run.caps[r.id]}</span></div><div class="ds">${r.desc}${dmg ? ` · <span style="color:#e0785c">손상 ${dmg}칸</span>` : ""}</div></div>

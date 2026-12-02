@@ -269,6 +269,9 @@ SB.ACH = [
   { id: "storm3", name: "폭풍 사냥", desc: "폭풍 군주를 3번 쓰러뜨렸다.", icon: "b_stormlord" },
   { id: "hoarder", name: "유물 박물관", desc: "누적 유물 30개를 모았다.", icon: "r_lantern" },
   { id: "untouchable", name: "무피격", desc: "한 전투에서 피해를 한 번도 받지 않았다.", icon: "r_spyglass" },
+  { id: "drone2", name: "격납고장", desc: "드론 2종을 운용해 봤다.", icon: "d_scout" },
+  { id: "shipmod", name: "개조 공학", desc: "함선 개조를 완료했다.", icon: "r_gear" },
+  { id: "relic12", name: "유물 진열장", desc: "한 항해에서 유물 12개를 모았다.", icon: "r_lantern" },
 ];
 
 /* ---------------- 사건 ---------------- */
@@ -566,8 +569,8 @@ SB.EVENTS = [
 
 /* ---------------- 구역 ---------------- */
 SB.SECTORS = [
-  { id: 1, name: "서풍 군도", bg: "bg_s1", sub: "따뜻한 바람과 부유섬의 사슬", enemies: ["e_patrol", "e_skiff", "e_kite", "e_gull", "e_ram"], elites: ["e_zeppelin"], boss: "b_corsairking" },
-  { id: 2, name: "천둥 협곡", bg: "bg_s2", sub: "번개가 섬과 섬을 잇는 곳", enemies: ["e_stormship", "e_jelly", "e_wasp", "e_manta", "e_whale", "e_patrol2", "e_gull2"], elites: ["e_corsair"], boss: "b_tempest" },
+  { id: 1, name: "서풍 군도", bg: "bg_s1", sub: "따뜻한 바람과 부유섬의 사슬", enemies: ["e_patrol", "e_skiff", "e_kite", "e_gull", "e_ram"], elites: ["e_corsair"], boss: "b_corsairking" },
+  { id: 2, name: "천둥 협곡", bg: "bg_s2", sub: "번개가 섬과 섬을 잇는 곳", enemies: ["e_stormship", "e_jelly", "e_wasp", "e_manta", "e_whale", "e_patrol2", "e_gull2"], elites: ["e_zeppelin"], boss: "b_tempest" },
   { id: 3, name: "황동 심연", bg: "bg_s3", sub: "고대 기계가 잠든 붉은 구름", enemies: ["e_automaton", "e_dread", "e_skiff2", "e_manta", "e_stormship"], elites: ["e_zeppelin", "e_leviathan"], boss: "b_stormlord" },
 ];
 

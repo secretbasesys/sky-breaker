@@ -250,7 +250,7 @@
           <svg class="map-lines" viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>
           ${nodesHtml}
         </div>
-        <div class="map-hint">${hint}${run.dailyMods ? "<br><span style=\"color:#79b6c9\">오늘의 조건</span> " + run.dailyMods.map((m) => `<b>${m.name}</b> ${m.desc}`).join(" · ") : ""}</div>
+        <div class="map-hint">${hint}${run.refitHeal > 0 && run.col < 0 ? `<br><span style="color:#8fd08a">구역 정비 지원 — 선체 +${run.refitHeal} · 구획 1칸 수리 완료</span>` : ""}${run.dailyMods ? "<br><span style=\"color:#79b6c9\">오늘의 조건</span> " + run.dailyMods.map((m) => `<b>${m.name}</b> ${m.desc}`).join(" · ") : ""}</div>
         <div class="map-bottom"><div style="flex:1">
           <div class="map-tabs">
             ${[["crew", "선원"], ["weapon", "무기"], ["relic", "유물"], ["ship", "함선"]].map(([k, n]) => `<div class="tab ${UI.mapTab === k ? "on" : ""}" data-act="maptab:${k}">${n}</div>`).join("")}
@@ -279,7 +279,7 @@
       return run.relics.map((id) => { const r = SB.RELICS[id]; return `<div class="inv-row"><img src="${SB.img(r.icon)}" alt=""><div class="grow"><div class="nm">${r.name}</div><div class="ds">${r.desc}</div></div></div>`; }).join("");
     }
     const ship = SB.SHIP[run.shipId];
-    const perkRow = `<div class="inv-row"><img src="${SB.img("ui_emblem")}" alt=""><div class="grow"><div class="nm">${ship.name} <span class="tiny muted">고유 성능</span></div><div class="ds"><b style="color:#ffe6b8">◆ ${ship.perkName}</b> ${ship.perkDesc}${run.shipMod ? ` · <span style="color:#8fd08a">개조: ${ship.mod.name}</span>` : ""}</div></div></div>`;
+    const perkRow = `<div class="inv-row"><img src="${SB.img("ui_emblem")}" alt=""><div class="grow"><div class="nm">${ship.name} <span class="tiny muted">고유 성능</span></div><div class="ds"><b style="color:#ffe6b8">◆ ${ship.perkName}</b> ${ship.perkDesc}${run.shipMod ? ` · <span style="color:#8fd08a">개조: ${ship.mod.name}</span>` : ` · <span style="color:#e8b34a">개조 가능: ${ship.mod.name} (정비소 ${ship.mod.cost})</span>`}</div></div></div>`;
     return perkRow + SB.ROOMS.map((r) => {
       const dmg = run.systems[r.id].dmg;
       return `<div class="inv-row"><img src="${SB.img(r.icon)}" alt=""><div class="grow"><div class="nm">${r.name} <span class="tiny muted">최대 ${run.caps[r.id]}</span></div><div class="ds">${r.desc}${dmg ? ` · <span style="color:#e0785c">손상 ${dmg}칸</span>` : ""}</div></div>

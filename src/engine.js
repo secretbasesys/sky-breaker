@@ -82,6 +82,7 @@
       run.crew.push(SB.makeCrew(cls, names[i % names.length], defaultRoomFor(cls)));
     });
     run.stats.crewMax = run.crew.length;
+    run.stats.droneTypes = run.weapons.filter((w) => SB.WEAPONS[w.id].drone).map((w) => w.id);
     // 함선 특성
     ship.perks.forEach((p) => SB.applyPerk(run, p));
     if (opts.modIds && opts.modIds.length) {
@@ -877,6 +878,10 @@
     if (need > SB.gunPool(run)) inst.powered = false;
     run.weapons.push(inst);
     if (!run.stats.weaponTypes.includes(id)) run.stats.weaponTypes.push(id);
+    if (SB.WEAPONS[id].drone) {
+      run.stats.droneTypes = run.stats.droneTypes || [];
+      if (!run.stats.droneTypes.includes(id)) run.stats.droneTypes.push(id);
+    }
     return true;
   };
 
@@ -942,6 +947,8 @@
     t.events += run.stats.events;
     t.shops += run.stats.shops;
     t.relics += run.relics.length;
+    t.droneTypes = t.droneTypes || [];
+    (run.stats.droneTypes || []).forEach((id) => { if (!t.droneTypes.includes(id)) t.droneTypes.push(id); });
     t.winShips = t.winShips || {};
     if (run.won) t.winShips[run.shipId] = (t.winShips[run.shipId] || 0) + 1;
     if (run.won && run.sectorIndex >= 2) t.stormlords = (t.stormlords || 0) + 1;
@@ -994,6 +1001,9 @@
     give("storm3", (t.stormlords || 0) >= 3);
     give("hoarder", (t.relics || 0) >= 30);
     give("untouchable", st.untouched);
+    give("drone2", ((t.droneTypes || []).length) >= 2);
+    give("shipmod", !!run.shipMod);
+    give("relic12", run.relics.length >= 12);
     return got;
   };
 })();
