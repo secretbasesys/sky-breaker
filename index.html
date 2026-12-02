@@ -203,7 +203,7 @@ b, .num { font-variant-numeric: tabular-nums; }
 .status-bar .scrap { font-size: 12px; font-weight: 800; color: var(--brass2); white-space: nowrap; }
 .status-bar .scrap img { width: 14px; height: 14px; vertical-align: -3px; margin-right: 2px; }
 .sector-tag { font-size: 10px; font-weight: 800; color: #cfe3e3; white-space: nowrap; }
-.map-canvas { position: relative; flex: 1; min-height: 0; margin: 4px 6px; }
+.map-canvas { position: relative; flex: 1; min-height: 0; margin: 4px 6px; overflow: hidden; }
 .map-lines { position: absolute; inset: 0; width: 100%; height: 100%; }
 .node {
   position: absolute; transform: translate(-50%, -50%);
@@ -253,8 +253,8 @@ b, .num { font-variant-numeric: tabular-nums; }
 
 /* ---------- 전투 ---------- */
 .battle { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; padding: 5px 7px 7px; background: var(--sky, radial-gradient(120% 80% at 50% 10%, #f2cc7b 0%, #d9a45f 40%, #9b7550 75%, #4a3a30 100%)); }
-.battle-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 62%; opacity: .22; filter: brightness(1.05) saturate(1.1); z-index: 0; }
-.battle-shade { position: absolute; inset: 0; z-index: 0; background: linear-gradient(180deg, rgba(6,18,24,.42), rgba(6,18,24,.02) 32%, rgba(6,18,24,.1) 72%, rgba(6,18,24,.45)); pointer-events: none; }
+.battle-bg { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 62%; opacity: .22; filter: brightness(1.05) saturate(1.1); z-index: 0; }
+.battle-shade { position: fixed; inset: 0; z-index: 0; background: linear-gradient(180deg, rgba(6,18,24,.42), rgba(6,18,24,.02) 32%, rgba(6,18,24,.1) 72%, rgba(6,18,24,.45)); pointer-events: none; }
 .battle > *:not(.battle-bg):not(.battle-shade) { position: relative; z-index: 1; }
 .bt-top { display: flex; align-items: center; gap: 6px; flex: none; font-size: 10px; color: var(--muted); }
 .bt-top .tick { margin-left: auto; font-weight: 800; color: var(--txt); font-size: 11px; }
@@ -286,7 +286,7 @@ b, .num { font-variant-numeric: tabular-nums; }
 .tele-row .soon { color: #ff7d5a; font-weight: 800; }
 .tele-row .tags { color: #e0a0ff; font-size: 9px; }
 
-.lane { position: relative; flex: 1 1 auto; min-height: 62px; max-height: 210px; margin-top: 2px; overflow: hidden; }
+.lane { position: relative; flex: 1 1 auto; min-height: 62px; max-height: 280px; margin-top: 2px; overflow: hidden; }
 .lane .sea {
   position: absolute; left: 0; right: 0; bottom: 2px; height: 22px;
   background: linear-gradient(180deg, rgba(120,180,190,.16), rgba(60,120,135,.4));
@@ -411,7 +411,7 @@ b, .num { font-variant-numeric: tabular-nums; }
 .sheet-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; flex: none; background: linear-gradient(rgba(12,30,38,.9), rgba(12,30,38,.5)); border-bottom: 2px solid var(--brassD); }
 .sheet-head .ttl { font-size: 15px; font-weight: 900; color: var(--brass2); }
 .sheet-head .sub { font-size: 10px; color: var(--muted); }
-.sheet-body { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 7px; }
+.sheet-body { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 12px 12px; display: flex; flex-direction: column; justify-content: center; gap: 7px; }
 .shop-item { display: flex; gap: 8px; align-items: center; padding: 7px; }
 .shop-item img { width: 30px; height: 30px; flex: none; }
 .shop-item .si-name { font-size: 12px; font-weight: 800; color: #ffe6b8; }
@@ -469,7 +469,7 @@ b, .num { font-variant-numeric: tabular-nums; }
 .modal .m-actions { display: flex; gap: 6px; }
 .modal .m-actions .btn { flex: 1; }
 .toast {
-  position: fixed; left: 50%; top: 46px; transform: translate(-50%, -14px);
+  position: fixed; left: 50%; bottom: 14px; transform: translate(-50%, 14px);
   background: rgba(10,24,30,.95); border: 2px solid var(--brassD); color: #ffe6b8;
   padding: 7px 12px; font-size: 11px; font-weight: 700; opacity: 0; pointer-events: none;
   transition: all .2s; z-index: 70; max-width: 88vw; text-align: center;
@@ -492,7 +492,7 @@ b, .num { font-variant-numeric: tabular-nums; }
   .ev-art { height: 22%; min-height: 96px; }
 }
 @media (min-width: 720px) {
-  .screen { max-width: 820px; }
+  .screen { max-width: 760px; }
   .grid { grid-template-columns: 1fr 1fr 1fr; }
   .lane { height: 110px; }
   .lane img.ship { height: 84px; }
@@ -509,6 +509,20 @@ b, .num { font-variant-numeric: tabular-nums; }
   .blog { height: 44px; }
   .battle { gap: 6px; }
 }
+
+/* ---------- 연출 ---------- */
+.muzzle { position: absolute; width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle, #fff6c0 0%, #ffb347 45%, rgba(255,120,40,0) 70%); animation: muzzle .32s ease-out forwards; pointer-events: none; }
+@keyframes muzzle { 0% { transform: scale(.3); opacity: 1; } 100% { transform: scale(1.6); opacity: 0; } }
+.impact { position: absolute; width: 34px; height: 34px; background: radial-gradient(circle, #fff 0%, #ffd166 30%, rgba(255,90,40,0) 72%); animation: impact .45s ease-out forwards; pointer-events: none; }
+@keyframes impact { 0% { transform: scale(.4); opacity: 1; } 100% { transform: scale(1.9); opacity: 0; } }
+.banner { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 80; }
+.banner span { font-size: 30px; font-weight: 900; letter-spacing: .16em; color: #ffe9b0; text-shadow: 0 4px 0 #6b3a10, 0 0 22px rgba(255,180,60,.8); animation: bannerIn 1.1s ease-out forwards; }
+.banner.lose span { color: #ffb49c; text-shadow: 0 4px 0 #4a1408, 0 0 22px rgba(220,70,40,.7); }
+@keyframes bannerIn { 0% { transform: scale(.6); opacity: 0; } 18% { transform: scale(1.08); opacity: 1; } 70% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.04); opacity: 0; } }
+.hitflash { position: fixed; inset: 0; background: radial-gradient(circle at 50% 55%, rgba(255,80,40,0) 40%, rgba(255,60,30,.35) 100%); opacity: 0; pointer-events: none; z-index: 55; animation: hitflash .4s ease-out; }
+@keyframes hitflash { 0% { opacity: 1; } 100% { opacity: 0; } }
+.crewbonus { font-size: 9px; color: #9fe0ae; }
+:focus-visible { outline: 2px solid #ffd166; outline-offset: 2px; }
 
 </style>
 </head>
@@ -531,7 +545,7 @@ window.SB = window.SB || {}; SB.assetMap = {"b_corsairking": "data:image/webp;ba
 /* ==== data.js — 스카이 브레이커 콘텐츠 ==== */
 window.SB = window.SB || {};
 
-SB.VERSION = "1.1.0";
+SB.VERSION = "1.2.0";
 
 SB.ROOMS = [
   { id: "helm", name: "조타실", icon: "s_helm", short: "조타", desc: "동력 1당 회피 +6%" },
@@ -744,7 +758,7 @@ SB.ACH = [
   { id: "no_repair", name: "무결점 항해", desc: "선체를 한 번도 사지 않고 완주했다.", icon: "s_workshop" },
   { id: "pacifist", name: "설득의 달인", desc: "사건에서 전투를 3번 피했다.", icon: "r_mask" },
   { id: "burner", name: "불을 다루는 자", desc: "화재로 적 구획 20칸을 태웠다.", icon: "w_flame" },
-  { id: "sniper", name: "한 발의 정밀", desc: "단일 사격으로 6 피해를 넣었다.", icon: "w_rail" },
+  { id: "sniper", name: "한 발의 정밀", desc: "단일 사격으로 6 피해를 넣었다.", icon: "w_cannon" },
   { id: "shieldwall", name: "철벽", desc: "방벽으로 40발을 막았다.", icon: "s_ward" },
   { id: "evade", name: "바람처럼", desc: "회피 25번 성공.", icon: "r_feather" },
   { id: "collector", name: "유물 수집가", desc: "유물 8개를 모은 채 항해했다.", icon: "r_crystal" },
@@ -758,18 +772,18 @@ SB.ACH = [
   { id: "scrap_hoard", name: "잔해 부자", desc: "한 항해에서 잔해 300을 모았다.", icon: "r_coin" },
   { id: "tight", name: "위기일발", desc: "선체 3 이하로 살아남아 전투를 이겼다.", icon: "r_heart" },
   { id: "flawless", name: "흠집 없는 보스전", desc: "보스전에서 선체 피해 0으로 이겼다.", icon: "s_hull" },
-  { id: "firefighter", name: "소방수", desc: "화재를 15번 껐다.", icon: "w_molten" },
+  { id: "firefighter", name: "소방수", desc: "화재를 15번 껐다.", icon: "w_flame" },
   { id: "patcher", name: "땜장이", desc: "구획을 60칸 수리했다.", icon: "r_hammer" },
   { id: "weaponsmith", name: "무기 장인", desc: "무기 8종을 다뤄 봤다.", icon: "w_chain" },
   { id: "deep3", name: "황동 심연", desc: "3구역에 도달했다.", icon: "bg_s3" },
   { id: "veteran", name: "노련한 항해자", desc: "항해를 10번 시작했다.", icon: "r_compass" },
   { id: "champion", name: "하늘의 챔피언", desc: "항해를 5번 완주했다.", icon: "r_wing" },
   { id: "centurion", name: "백전노장", desc: "적 함선 100척을 격침했다.", icon: "e_dread" },
-  { id: "dmg1000", name: "천의 피해", desc: "누적 피해 1000을 넣었다.", icon: "w_lance" },
-  { id: "overkill", name: "과잉 살상", desc: "한 발로 10 피해를 넣었다.", icon: "w_skybreaker" },
+  { id: "dmg1000", name: "천의 피해", desc: "누적 피해 1000을 넣었다.", icon: "w_beam" },
+  { id: "overkill", name: "과잉 살상", desc: "한 발로 10 피해를 넣었다.", icon: "w_beam" },
   { id: "all_ships", name: "함대 사령관", desc: "함선 4척으로 각각 완주했다.", icon: "ship_swan" },
   { id: "swarm", name: "연전연승", desc: "한 항해에서 15척을 격침했다.", icon: "n_elite" },
-  { id: "one_volley", name: "일격", desc: "첫 일제사격으로 적을 격침했다.", icon: "w_gatling" },
+  { id: "one_volley", name: "일격", desc: "첫 일제사격으로 적을 격침했다.", icon: "w_chain" },
   { id: "medic", name: "의무관의 손", desc: "선원을 잃지 않고 완주했다.", icon: "c_medic" },
   { id: "explorer", name: "군도 탐험가", desc: "세 구역의 사건을 모두 겪었다.", icon: "bg_map" },
   { id: "storm3", name: "폭풍 사냥", desc: "폭풍 군주를 3번 쓰러뜨렸다.", icon: "b_stormlord" },
@@ -2161,6 +2175,20 @@ SB.TIPS = [
   }
   function closeModal() { const w = $("#modal"); w.hidden = true; w.innerHTML = ""; modal._actions = null; }
 
+  function banner(text, cls) {
+    const el = document.createElement("div");
+    el.className = "banner" + (cls ? " " + cls : "");
+    el.innerHTML = "<span>" + text + "</span>";
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 1150);
+  }
+  function screenFlash() {
+    const el = document.createElement("div");
+    el.className = "hitflash";
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 450);
+  }
+
   function sfx(n) { if (UI.meta.settings.sound !== false) SB.Audio.sfx(n); }
 
   function pipRow(cur, total, cap) {
@@ -2264,7 +2292,7 @@ SB.TIPS = [
   /* ---------- 지도 ---------- */
   function nodePos(c, r, n) {
     const x = 9 + c * 13.4;
-    const y = n === 1 ? 50 : 15 + r * (70 / (n - 1));
+    const y = n === 1 ? 50 : 17 + r * (64 / (n - 1));
     return { x, y };
   }
 
@@ -2414,7 +2442,10 @@ SB.TIPS = [
     else if (UI.selRoom === "gun") detail = `무기 동력 <b>${SB.weaponPowerNeed(run)}</b> / ${run.power.gun} · 남은 동력 ${SB.freePower(run)}`;
     else if (UI.selRoom === "boiler") detail = `증기 <b>${b.steam}</b>/${b.steamMax} · 매 박자 +${run.power.boiler}`;
     else detail = `자동 수리 <b>${run.power.workshop}</b>칸/박자`;
-    const crewCount = b.crew.filter((c) => c.hp > 0 && c.room === UI.selRoom).length;
+    const roomCrew = b.crew.filter((c) => c.hp > 0 && c.room === UI.selRoom);
+    const crewCount = roomCrew.length;
+    const BONUS = { engineer: "수리·소화 2", gunner: "무기 피해 +1", helm: "회피 +8%", medic: "선원 회복", marine: "받는 피해 -1", lookout: "충전 +1" };
+    const crewBonus = roomCrew.map((c) => `<span class="crewbonus">${SB.CREW_CLASSES[c.cls].name} ${BONUS[c.cls]}</span>`).join(" · ");
 
     const wrows = b.weapons.map((inst, i) => {
       const d = SB.WEAPONS[inst.id];
@@ -2481,7 +2512,7 @@ SB.TIPS = [
       <div class="rooms">${rooms}</div>
       <div class="room-detail">
         <div class="rdname">${sel.name}</div>
-        <div class="rdinfo">${detail}${crewCount ? ` · 선원 ${crewCount}명` : ""}${UI.selCrew != null ? '<br><span style="color:#ffcf8a">이동할 구획을 탭하세요</span>' : ""}</div>
+        <div class="rdinfo">${detail}${crewCount ? ` · 선원 ${crewCount}명` : ""}${crewBonus ? "<br>" + crewBonus : ""}${UI.selCrew != null ? '<br><span style="color:#ffcf8a">이동할 구획을 탭하세요</span>' : ""}</div>
         <div class="power-ctl">
           <button class="pbtn" data-act="power:${UI.selRoom}:-1" ${run.power[UI.selRoom] <= 0 ? "disabled" : ""}>−</button>
           <span class="val num">${run.power[UI.selRoom]}/${eff(UI.selRoom)}</span>
@@ -2509,6 +2540,22 @@ SB.TIPS = [
       fx.forEach((f, i) => {
         setTimeout(() => {
           if (!lane.isConnected) return;
+          if (f.kind === "volley" || f.kind === "hit") {
+            const m = document.createElement("div");
+            m.className = "muzzle";
+            m.style.left = f.from === "enemy" ? "82%" : "18%";
+            m.style.top = "36%";
+            lane.appendChild(m);
+            setTimeout(() => m.remove(), 340);
+            if (f.from === "player") {
+              const im = document.createElement("div");
+              im.className = "impact";
+              im.style.left = "78%";
+              im.style.top = "30%";
+              lane.appendChild(im);
+              setTimeout(() => im.remove(), 470);
+            }
+          }
           if (f.kind === "hit" || f.kind === "miss" || f.kind === "block" || f.kind === "dodge") {
             const el = document.createElement("div");
             el.className = "dmgnum" + (f.from === "enemy" ? " us" : "") + (f.kind === "miss" || f.kind === "dodge" ? " miss" : "");
@@ -2518,7 +2565,11 @@ SB.TIPS = [
             lane.appendChild(el);
             const b = document.querySelector(".lane");
             if (b) { b.classList.add("hit"); setTimeout(() => b.classList.remove("hit"), 280); }
-            if (f.kind === "hit") { hitSfx++; if (hitSfx < 3) sfx(f.from === "enemy" ? "hit" : "cannon"); }
+            if (f.kind === "hit") {
+              hitSfx++;
+              if (hitSfx < 3) sfx(f.from === "enemy" ? "hit" : "cannon");
+              if (f.from === "enemy") screenFlash();
+            }
             else if (f.kind === "block") sfx("shield");
             else sfx("dodge");
           } else if (f.kind === "volley") {
@@ -2550,8 +2601,9 @@ SB.TIPS = [
   function checkBattleEnd() {
     const b = UI.battle;
     if (!b) return;
-    if (b.phase === "won") { setTimeout(() => onBattleWin(), 520); }
-    else if (b.phase === "lost") { setTimeout(() => onBattleLost(), 520); }
+    if (b.phase === "won") { banner("격침!", ""); sfx("win"); setTimeout(() => onBattleWin(), 900); }
+    else if (b.phase === "lost") { banner("침몰", "lose"); if (UI.meta.settings.sound !== false) SB.Audio.sfx("lose"); setTimeout(() => onBattleLost(), 900); }
+    else if (UI.auto) scheduleAuto();
     else if (UI.auto) scheduleAuto();
   }
 
@@ -2572,7 +2624,6 @@ SB.TIPS = [
     run.stats.wins++;
     const def = b.enemy.def;
     const ctx = b.opts || {};
-    sfx("win");
     if (ctx.eventBattle) {
       UI.battle = null; UI.postBattle = null;
       saveRun(); go("map"); return;

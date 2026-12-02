@@ -1,7 +1,7 @@
 /* ==== data.js — 스카이 브레이커 콘텐츠 ==== */
 window.SB = window.SB || {};
 
-SB.VERSION = "1.1.0";
+SB.VERSION = "1.2.0";
 
 SB.ROOMS = [
   { id: "helm", name: "조타실", icon: "s_helm", short: "조타", desc: "동력 1당 회피 +6%" },
@@ -214,7 +214,7 @@ SB.ACH = [
   { id: "no_repair", name: "무결점 항해", desc: "선체를 한 번도 사지 않고 완주했다.", icon: "s_workshop" },
   { id: "pacifist", name: "설득의 달인", desc: "사건에서 전투를 3번 피했다.", icon: "r_mask" },
   { id: "burner", name: "불을 다루는 자", desc: "화재로 적 구획 20칸을 태웠다.", icon: "w_flame" },
-  { id: "sniper", name: "한 발의 정밀", desc: "단일 사격으로 6 피해를 넣었다.", icon: "w_rail" },
+  { id: "sniper", name: "한 발의 정밀", desc: "단일 사격으로 6 피해를 넣었다.", icon: "w_cannon" },
   { id: "shieldwall", name: "철벽", desc: "방벽으로 40발을 막았다.", icon: "s_ward" },
   { id: "evade", name: "바람처럼", desc: "회피 25번 성공.", icon: "r_feather" },
   { id: "collector", name: "유물 수집가", desc: "유물 8개를 모은 채 항해했다.", icon: "r_crystal" },
@@ -228,18 +228,18 @@ SB.ACH = [
   { id: "scrap_hoard", name: "잔해 부자", desc: "한 항해에서 잔해 300을 모았다.", icon: "r_coin" },
   { id: "tight", name: "위기일발", desc: "선체 3 이하로 살아남아 전투를 이겼다.", icon: "r_heart" },
   { id: "flawless", name: "흠집 없는 보스전", desc: "보스전에서 선체 피해 0으로 이겼다.", icon: "s_hull" },
-  { id: "firefighter", name: "소방수", desc: "화재를 15번 껐다.", icon: "w_molten" },
+  { id: "firefighter", name: "소방수", desc: "화재를 15번 껐다.", icon: "w_flame" },
   { id: "patcher", name: "땜장이", desc: "구획을 60칸 수리했다.", icon: "r_hammer" },
   { id: "weaponsmith", name: "무기 장인", desc: "무기 8종을 다뤄 봤다.", icon: "w_chain" },
   { id: "deep3", name: "황동 심연", desc: "3구역에 도달했다.", icon: "bg_s3" },
   { id: "veteran", name: "노련한 항해자", desc: "항해를 10번 시작했다.", icon: "r_compass" },
   { id: "champion", name: "하늘의 챔피언", desc: "항해를 5번 완주했다.", icon: "r_wing" },
   { id: "centurion", name: "백전노장", desc: "적 함선 100척을 격침했다.", icon: "e_dread" },
-  { id: "dmg1000", name: "천의 피해", desc: "누적 피해 1000을 넣었다.", icon: "w_lance" },
-  { id: "overkill", name: "과잉 살상", desc: "한 발로 10 피해를 넣었다.", icon: "w_skybreaker" },
+  { id: "dmg1000", name: "천의 피해", desc: "누적 피해 1000을 넣었다.", icon: "w_beam" },
+  { id: "overkill", name: "과잉 살상", desc: "한 발로 10 피해를 넣었다.", icon: "w_beam" },
   { id: "all_ships", name: "함대 사령관", desc: "함선 4척으로 각각 완주했다.", icon: "ship_swan" },
   { id: "swarm", name: "연전연승", desc: "한 항해에서 15척을 격침했다.", icon: "n_elite" },
-  { id: "one_volley", name: "일격", desc: "첫 일제사격으로 적을 격침했다.", icon: "w_gatling" },
+  { id: "one_volley", name: "일격", desc: "첫 일제사격으로 적을 격침했다.", icon: "w_chain" },
   { id: "medic", name: "의무관의 손", desc: "선원을 잃지 않고 완주했다.", icon: "c_medic" },
   { id: "explorer", name: "군도 탐험가", desc: "세 구역의 사건을 모두 겪었다.", icon: "bg_map" },
   { id: "storm3", name: "폭풍 사냥", desc: "폭풍 군주를 3번 쓰러뜨렸다.", icon: "b_stormlord" },

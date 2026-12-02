@@ -46,6 +46,20 @@
   }
   function closeModal() { const w = $("#modal"); w.hidden = true; w.innerHTML = ""; modal._actions = null; }
 
+  function banner(text, cls) {
+    const el = document.createElement("div");
+    el.className = "banner" + (cls ? " " + cls : "");
+    el.innerHTML = "<span>" + text + "</span>";
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 1150);
+  }
+  function screenFlash() {
+    const el = document.createElement("div");
+    el.className = "hitflash";
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 450);
+  }
+
   function sfx(n) { if (UI.meta.settings.sound !== false) SB.Audio.sfx(n); }
 
   function pipRow(cur, total, cap) {
@@ -149,7 +163,7 @@
   /* ---------- 지도 ---------- */
   function nodePos(c, r, n) {
     const x = 9 + c * 13.4;
-    const y = n === 1 ? 50 : 15 + r * (70 / (n - 1));
+    const y = n === 1 ? 50 : 17 + r * (64 / (n - 1));
     return { x, y };
   }
 
@@ -299,7 +313,10 @@
     else if (UI.selRoom === "gun") detail = `무기 동력 <b>${SB.weaponPowerNeed(run)}</b> / ${run.power.gun} · 남은 동력 ${SB.freePower(run)}`;
     else if (UI.selRoom === "boiler") detail = `증기 <b>${b.steam}</b>/${b.steamMax} · 매 박자 +${run.power.boiler}`;
     else detail = `자동 수리 <b>${run.power.workshop}</b>칸/박자`;
-    const crewCount = b.crew.filter((c) => c.hp > 0 && c.room === UI.selRoom).length;
+    const roomCrew = b.crew.filter((c) => c.hp > 0 && c.room === UI.selRoom);
+    const crewCount = roomCrew.length;
+    const BONUS = { engineer: "수리·소화 2", gunner: "무기 피해 +1", helm: "회피 +8%", medic: "선원 회복", marine: "받는 피해 -1", lookout: "충전 +1" };
+    const crewBonus = roomCrew.map((c) => `<span class="crewbonus">${SB.CREW_CLASSES[c.cls].name} ${BONUS[c.cls]}</span>`).join(" · ");
 
     const wrows = b.weapons.map((inst, i) => {
       const d = SB.WEAPONS[inst.id];
@@ -366,7 +383,7 @@
       <div class="rooms">${rooms}</div>
       <div class="room-detail">
         <div class="rdname">${sel.name}</div>
-        <div class="rdinfo">${detail}${crewCount ? ` · 선원 ${crewCount}명` : ""}${UI.selCrew != null ? '<br><span style="color:#ffcf8a">이동할 구획을 탭하세요</span>' : ""}</div>
+        <div class="rdinfo">${detail}${crewCount ? ` · 선원 ${crewCount}명` : ""}${crewBonus ? "<br>" + crewBonus : ""}${UI.selCrew != null ? '<br><span style="color:#ffcf8a">이동할 구획을 탭하세요</span>' : ""}</div>
         <div class="power-ctl">
           <button class="pbtn" data-act="power:${UI.selRoom}:-1" ${run.power[UI.selRoom] <= 0 ? "disabled" : ""}>−</button>
           <span class="val num">${run.power[UI.selRoom]}/${eff(UI.selRoom)}</span>
@@ -394,6 +411,22 @@
       fx.forEach((f, i) => {
         setTimeout(() => {
           if (!lane.isConnected) return;
+          if (f.kind === "volley" || f.kind === "hit") {
+            const m = document.createElement("div");
+            m.className = "muzzle";
+            m.style.left = f.from === "enemy" ? "82%" : "18%";
+            m.style.top = "36%";
+            lane.appendChild(m);
+            setTimeout(() => m.remove(), 340);
+            if (f.from === "player") {
+              const im = document.createElement("div");
+              im.className = "impact";
+              im.style.left = "78%";
+              im.style.top = "30%";
+              lane.appendChild(im);
+              setTimeout(() => im.remove(), 470);
+            }
+          }
           if (f.kind === "hit" || f.kind === "miss" || f.kind === "block" || f.kind === "dodge") {
             const el = document.createElement("div");
             el.className = "dmgnum" + (f.from === "enemy" ? " us" : "") + (f.kind === "miss" || f.kind === "dodge" ? " miss" : "");
@@ -403,7 +436,11 @@
             lane.appendChild(el);
             const b = document.querySelector(".lane");
             if (b) { b.classList.add("hit"); setTimeout(() => b.classList.remove("hit"), 280); }
-            if (f.kind === "hit") { hitSfx++; if (hitSfx < 3) sfx(f.from === "enemy" ? "hit" : "cannon"); }
+            if (f.kind === "hit") {
+              hitSfx++;
+              if (hitSfx < 3) sfx(f.from === "enemy" ? "hit" : "cannon");
+              if (f.from === "enemy") screenFlash();
+            }
             else if (f.kind === "block") sfx("shield");
             else sfx("dodge");
           } else if (f.kind === "volley") {
@@ -435,8 +472,9 @@
   function checkBattleEnd() {
     const b = UI.battle;
     if (!b) return;
-    if (b.phase === "won") { setTimeout(() => onBattleWin(), 520); }
-    else if (b.phase === "lost") { setTimeout(() => onBattleLost(), 520); }
+    if (b.phase === "won") { banner("격침!", ""); sfx("win"); setTimeout(() => onBattleWin(), 900); }
+    else if (b.phase === "lost") { banner("침몰", "lose"); if (UI.meta.settings.sound !== false) SB.Audio.sfx("lose"); setTimeout(() => onBattleLost(), 900); }
+    else if (UI.auto) scheduleAuto();
     else if (UI.auto) scheduleAuto();
   }
 
@@ -457,7 +495,6 @@
     run.stats.wins++;
     const def = b.enemy.def;
     const ctx = b.opts || {};
-    sfx("win");
     if (ctx.eventBattle) {
       UI.battle = null; UI.postBattle = null;
       saveRun(); go("map"); return;
