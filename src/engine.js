@@ -451,17 +451,17 @@
       b.log.push({ t: "sys", msg: "과열 장전 — 모든 무기 충전 +2" });
     } else if (id === "dodge") {
       b.dodgeBuff = 35; b.buffTicks = 1;
-      b.log.push({ t: "sys", msg: "비상 회피 — 이번 박자 회피 +35%" });
+      b.log.push({ t: "sys", msg: "비상 회피 — 이번 턴 회피 +35%" });
     } else if (id === "ward") {
       const max = SB.wardMaxOf(b.run) + (SB.modValue(b.run, "wardStart") || 0);
       b.ward = Math.min(max + 1, b.ward + 2);
       b.log.push({ t: "sys", msg: "응급 방벽 — 방벽 +2층" });
     } else if (id === "armor") {
       b.turnShield = 2;
-      b.log.push({ t: "sys", msg: "장갑 태세 — 이번 박자 피해 -2" });
+      b.log.push({ t: "sys", msg: "장갑 태세 — 이번 턴 피해 -2" });
     } else if (id === "dive") {
       b.dodgeBuff = 50; b.buffTicks = 1;
-      b.log.push({ t: "sys", msg: "급강하 — 이번 박자 회피 +50%" });
+      b.log.push({ t: "sys", msg: "급강하 — 이번 턴 회피 +50%" });
     } else if (id === "drone") {
       SB.repairWorst(b, 2);
       b.log.push({ t: "sys", msg: "수리 드론 — 구획 2칸 수리" });
@@ -484,7 +484,7 @@
     return true;
   };
 
-  /* ---------- 박자 해소 ---------- */
+  /* ---------- 턴 해소 ---------- */
   SB.resolveTick = function (b) {
     if (b.phase !== "plan") return;
     b.phase = "resolve";
@@ -528,7 +528,7 @@
       }
     });
 
-    // 강화 충각: 매 박자 적 선체를 긁는다
+    // 강화 충각: 매 턴 적 선체를 긁는다
     const ramDmg = SB.modValue(run, "ram") || 0;
     if (ramDmg && E.hull > 0) {
       E.hull -= ramDmg;
@@ -644,17 +644,17 @@
     // 7. 정비실 자동 수리 (+ 유령 백조의 정비 패시브)
     const wp = (run.power.workshop || 0) + (run.perkSwan ? 1 : 0);
     for (let i = 0; i < wp; i++) SB.repairWorst(b, 1);
-    // 유령 정비: 3박자마다 선체 1 회복
+    // 유령 정비: 3턴마다 선체 1 회복
     if (run.perkSwan && b.tick % 3 === 0 && b.hull > 0 && b.hull < b.hullMax) {
       b.hull = Math.min(b.hullMax, b.hull + 1);
       b.log.push({ t: "sys", msg: "유령 정비 — 선체 +1" });
     }
-    // 땜질 도구: 4박자마다 선체 1 회복
+    // 땜질 도구: 4턴마다 선체 1 회복
     if ((SB.modValue(run, "hullTick") || 0) > 0 && b.tick % 4 === 0 && b.hull > 0 && b.hull < b.hullMax) {
       b.hull = Math.min(b.hullMax, b.hull + 1);
       b.log.push({ t: "sys", msg: "땜질 — 선체 +1" });
     }
-    // 따뜻한 주전자: 3박자마다 선원 1 회복
+    // 따뜻한 주전자: 3턴마다 선원 1 회복
     if ((SB.modValue(run, "crewRegen") || 0) > 0 && b.tick % 3 === 0) {
       b.crew.forEach((c) => { if (c.hp > 0 && c.hp < c.maxHp) c.hp = Math.min(c.maxHp, c.hp + 1); });
     }
@@ -720,7 +720,7 @@
     }
     if (def.tags.includes("buff")) {
       b.dodgeBuff = Math.max(b.dodgeBuff, 20); b.buffTicks = 2;
-      b.log.push({ t: "player", msg: `${def.name} — 2박자 회피 +20%` });
+      b.log.push({ t: "player", msg: `${def.name} — 2턴 회피 +20%` });
       b.fx.push({ from: "player", kind: "buff" });
       return;
     }
@@ -782,7 +782,7 @@
         E.ion[target] = 2;
         run.stats.ions++;
         b.fx.push({ from: "player", kind: "ion", room: target });
-        b.log.push({ t: "player", msg: `${SB.ROOM[target].name} 이온화 — 2박자 봉인` });
+        b.log.push({ t: "player", msg: `${SB.ROOM[target].name} 이온화 — 2턴 봉인` });
       }
       if (def.tags.includes("spread")) {
         const order = ["helm", "ward", "gun", "boiler"];

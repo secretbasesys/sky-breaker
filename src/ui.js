@@ -103,6 +103,7 @@
   function go(name) {
     clearToast();
     if (name !== "battle") SB.Audio.setMood("sail");
+    UI.selCrew = null;
     UI.screen = name;
     render();
   }
@@ -116,7 +117,6 @@
 
   function render() {
     const el = $("#screen");
-    UI.selCrew = null;
     let html = "";
     let scroll = false;
     switch (UI.screen) {
@@ -296,6 +296,15 @@
   }
 
   /* ---------- 전투 ---------- */
+  const US_ANCHOR = { helm: [54, 30], ward: [44, 52], gun: [68, 58], boiler: [34, 54], workshop: [24, 46] };
+  const THEM_ANCHOR = { helm: [42, 26], ward: [32, 50], gun: [52, 55], boiler: [64, 58], workshop: [70, 48] };
+  const COACH = [
+    "적의 <b>급소 칩</b>(조타·방벽·포대·보일러)을 누르면 그곳을 조준합니다. 적 선체를 0으로 만들면 승리!",
+    "무기를 누르면 <b>장전</b>됩니다. 포대 동력이 모자라면 알아서 채워 드려요.",
+    "이제 <b>일제사격</b>! 준비된 무기가 한꺼번에 날아갑니다.",
+  ];
+  const TAGNAME = { pierce: "관통", precise: "정밀", fire: "화재", breach: "파공", hull: "선체", aoe: "광역", sbreak: "방벽분쇄", repair: "수리", buff: "회피", wardAdd: "방벽", drone: "드론", ion: "이온", spread: "산포", loot: "인양" };
+
   function abilitiesFor(run) {
     const list = [
       { id: "overcharge", name: "과열 장전", d: "충전 +2", cost: 2 },
@@ -308,127 +317,136 @@
     return list;
   }
 
+  function setCoach(n) {
+    UI.coach = (n == null || n > 2) ? null : n;
+    render();
+  }
+
   function viewBattle() {
     const b = UI.battle, run = UI.run;
     if (!b) { go("map"); return ""; }
     const E = b.enemy;
+    const ship = SB.SHIP[run.shipId];
     const tele = SB.telegraph(b);
-    const ev = SB.evasionOf(run, b) + b.dodgeBuff;
     const eff = (s) => SB.effCap(run, s);
-    const evNow = Math.min(100, Math.round(ev));
+    const sid = run.map.sector.id;
+    const soon = tele[0];
+    const incoming = !!soon && soon.left === 0;
 
-    const enemyRooms = ["helm", "ward", "gun", "boiler"].map((rid) => {
-      const info = SB.ROOM[rid];
+    /* 적 위협 — 가장 급한 한 건만 한 줄로 */
+    const threat = soon
+      ? `<span class="threat ${incoming ? "hot" : ""}">${incoming ? "⚠" : "▸"} ${SB.ROOM[soon.room].short} ${soon.dmg}${soon.shots > 1 ? "×" + soon.shots : ""} 피해 · ${incoming ? "이번 턴" : soon.left + "턴 뒤"}</span>${tele.length > 1 ? `<span class="threat more">+${tele.length - 1}</span>` : ""}`
+      : `<span class="threat calm">적 포문 침묵</span>`;
+
+    /* 적 급소 = 표적 (아래 칩으로 고르고, 조준선은 적 함선 위에 뜬다) */
+    const TARGETS = ["helm", "ward", "gun", "boiler"];
+    const tchips = TARGETS.map((rid) => {
+      const r = SB.ROOM[rid];
+      const sel = b.target === rid;
       const cells = E.cells[rid] || 0, max = E.maxCells[rid];
-      return `<button class="eroom ${b.target === rid ? "sel" : ""}" data-act="target:${rid}">
-        <img src="${SB.img(info.icon)}" alt="">
-        <span class="rn">${info.short}${E.fire[rid] ? `<img class="sti" src="${SB.img("w_flame")}" alt="화재" title="화재">` : ""}${E.breach[rid] ? `<img class="sti" src="${SB.img("s_hull")}" alt="파공" title="파공">` : ""}${E.ion && E.ion[rid] ? `<img class="sti ion" src="${SB.img("w_ion")}" alt="이온" title="이온화 ${E.ion[rid]}박자">` : ""}</span>
-        <span class="cells">${pipRow(cells, max, max)}</span>
+      return `<button class="tchip ${sel ? "sel" : ""} ${cells <= 0 ? "dead" : ""}" data-act="target:${rid}" aria-label="${r.name} 표적">
+        <img src="${SB.img(r.icon)}" alt="">
+        <span class="tn">${r.short}</span>
+        <span class="tc">${pipRow(cells, max, max)}</span>
+        ${E.fire[rid] ? `<img class="tmk" src="${SB.img("w_flame")}" alt="화재">` : ""}
+        ${E.breach[rid] ? `<img class="tmk" src="${SB.img("s_hull")}" alt="파공">` : ""}
+        ${E.ion && E.ion[rid] ? `<img class="tmk io" src="${SB.img("w_ion")}" alt="이온">` : ""}
       </button>`;
     }).join("");
 
-    const teleRows = tele.slice(0, 2).map((t) => `
-      <div class="tele-row"><span class="soon">${t.left === 0 ? "이번 박자" : t.left + "박자 후"}</span>
-        <b>${SB.ROOM[t.room].name}</b><span>피해 ${t.dmg}${t.shots > 1 ? "×" + t.shots : ""}</span>
-        ${t.tags.length ? `<span class="tags">${t.tags.map((x) => ({ pierce: "관통", fire: "화재", breach: "파공", precise: "정밀", aoe: "광역", hull: "선체", ion: "이온" }[x] || x)).join("·")}</span>` : ""}
-      </div>`).join("");
+    const esm = TARGETS.map((rid) => {
+      const a2 = THEM_ANCHOR[rid];
+      let h = "";
+      if (E.fire[rid]) h += `<img class="sst fi" data-room="${rid}" data-dy="-5" src="${SB.img("w_flame")}" alt="화재" style="left:${a2[0]}%;top:${a2[1]}%">`;
+      if (E.breach[rid]) h += `<img class="sst br" data-room="${rid}" data-dy="7" src="${SB.img("s_hull")}" alt="파공" style="left:${a2[0]}%;top:${a2[1]}%">`;
+      if (E.ion && E.ion[rid]) h += `<img class="sst io" data-room="${rid}" data-dx="7" src="${SB.img("w_ion")}" alt="이온" style="left:${a2[0]}%;top:${a2[1]}%">`;
+      return h;
+    }).join("");
 
-    const rooms = SB.ROOMS.map((r) => {
-      const dmg = run.systems[r.id].dmg;
-      const p = run.power[r.id];
-      const cap = eff(r.id);
-      const crew = b.crew.filter((c) => c.hp > 0 && c.room === r.id);
-      const danger = tele.some((t) => t.room === r.id && t.left <= 1 && t.left >= 0);
-      return `<div class="room ${UI.selRoom === r.id ? "sel" : ""} ${danger ? "danger" : ""}" data-act="room:${r.id}">
-        ${danger ? '<span class="badge">!</span>' : ""}${run.systems[r.id].ion ? '<span class="badge" style="left:auto;right:1px;color:#79d6ff">이온</span>' : ""}
-        ${dmg ? '<div class="dmgmask"></div>' : ""}
-        <img class="ricon" src="${SB.img(r.icon)}" alt="">
-        <span class="rnm">${r.short}</span>
-        <span class="cells">${pipRow(p, Math.max(run.caps[r.id], p), run.caps[r.id] - dmg)}${run.systems[r.id].ion ? '<i class="pip ion"></i>' : ""}</span>
-        <div class="crewrow">${crew.slice(0, 3).map((c) => `<img src="${SB.img(SB.CREW_CLASSES[c.cls].icon)}" alt="">`).join("")}</div>
+    const aimRoom = TARGETS.includes(b.target) ? b.target : "gun";
+    const aimA = THEM_ANCHOR[aimRoom] || [50, 50];
+    const aimSnap = UI.lastTarget !== undefined && UI.lastTarget !== aimRoom;
+    UI.lastTarget = aimRoom;
+    const aim = `<div class="aim ${aimSnap ? "snap" : ""}" data-room="${aimRoom}" style="left:${aimA[0]}%;top:${aimA[1]}%">
+        <span class="aim-ring"></span><span class="aim-dot"></span>
+        <span class="aim-l"></span><span class="aim-r"></span><span class="aim-t"></span><span class="aim-b"></span>
+        <b class="aim-lb">${SB.ROOM[aimRoom].short}</b>
+      </div>`;
+
+    /* 내 구획 = 동력 타일 (탭 = +1, 왼쪽 − = −1) */
+    const tiles = SB.ROOMS.map((r) => {
+      const p = run.power[r.id] || 0, cap = run.caps[r.id];
+      const dmg = run.systems[r.id].dmg, ion = run.systems[r.id].ion;
+      const danger = tele.some((t) => t.room === r.id && t.left <= 1);
+      const crew = b.crew.map((c, i) => ({ c, i })).filter((o) => o.c.hp > 0 && o.c.room === r.id);
+      return `<div class="ptile ${danger ? "danger" : ""} ${UI.selCrew != null ? "pick" : ""}" data-act="power:${r.id}:1" role="button" aria-label="${r.name} 동력 +1">
+        <button class="pminus" data-act="power:${r.id}:-1" ${p <= 0 ? "disabled" : ""} aria-label="${r.name} 동력 -1">−</button>
+        <div class="pbody">
+          <img class="picon" src="${SB.img(r.icon)}" alt="">
+          <span class="pname">${r.short}</span>
+          <span class="pnum">${p}<s>/${cap}</s></span>
+          <span class="pcells">${pipRow(p, Math.max(cap, p), eff(r.id))}</span>
+        </div>
+        ${crew.length ? `<span class="pcrew">${crew.map((o) => `<span class="cr" data-act="crew:${o.i}"><img src="${SB.img(SB.CREW_CLASSES[o.c.cls].icon)}" alt="${SB.CREW_CLASSES[o.c.cls].name}"></span>`).join("")}</span>` : ""}
+        ${dmg ? '<span class="pdmask"></span>' : ""}
+        ${ion ? `<span class="pion">이온 ${ion}</span>` : ""}
+        ${danger ? '<span class="pdanger"></span>' : ""}
       </div>`;
     }).join("");
 
-    const sel = SB.ROOM[UI.selRoom];
-    let detail = "";
-    if (UI.selRoom === "helm") detail = `회피 <b>${evNow}%</b> · 동력 1당 +6% (조타수 +8%)`;
-    else if (UI.selRoom === "ward") detail = `방벽 <b>${b.ward}</b> / 최대 ${run.power.ward}층 · 매 박자 1층 재생`;
-    else if (UI.selRoom === "gun") detail = `무기 동력 <b>${SB.weaponPowerNeed(run)}</b> / ${run.power.gun} · 남은 동력 ${SB.freePower(run)}`;
-    else if (UI.selRoom === "boiler") detail = `증기 <b>${b.steam}</b>/${b.steamMax} · 매 박자 +${run.power.boiler}`;
-    if (run.systems[UI.selRoom].ion) detail += ` · <span style="color:#79d6ff">이온화 ${run.systems[UI.selRoom].ion}박자</span>`;
-    else detail = `자동 수리 <b>${run.power.workshop}</b>칸/박자`;
-    const roomCrew = b.crew.filter((c) => c.hp > 0 && c.room === UI.selRoom);
-    const crewCount = roomCrew.length;
-    const BONUS = { engineer: "수리·소화 2", gunner: "무기 피해 +1", helm: "회피 +8%", medic: "선원 회복", marine: "받는 피해 -1", lookout: "충전 +1" };
-    const crewBonus = roomCrew.map((c) => `<span class="crewbonus">${SB.CREW_CLASSES[c.cls].name} ${BONUS[c.cls]}</span>`).join(" · ");
-
-    const drones = b.weapons.map((inst, i) => ({ inst, i })).filter((d) => SB.WEAPONS[d.inst.id].drone);
-    const hangar = drones.length ? `<div class="hangar">
-      <div class="hg-title"><span>격납고</span><span class="tiny">자율 비행 · 동력 불필요</span></div>
-      <div class="hg-list">${drones.map(({ inst, i }) => {
-        const d = SB.WEAPONS[inst.id];
-        const need = SB.chargeTicks(run, inst.id);
-        const ready = inst.charge + 1 >= need;
-        return `<div class="drone ${ready ? "ready" : ""}" data-act="droneinfo:${inst.id}">
-          <img src="${SB.img(d.icon)}" alt="">
-          <div class="dinfo"><div class="dn">${d.name}</div><div class="dst">${ready ? "발진 준비" : "충전 " + Math.min(inst.charge, need) + "/" + need}</div></div>
-          <div class="dbar"><i style="width:${Math.min(100, (inst.charge / need) * 100)}%"></i></div>
-        </div>`;
-      }).join("")}</div></div>` : "";
-
+    /* 무기 카드 */
     const wrows = b.weapons.map((inst, i) => {
       const d = SB.WEAPONS[inst.id];
-      if (d.drone) return "";
       const need = SB.chargeTicks(run, inst.id);
-      const on = run.weapons[i].powered;
-      const willFire = on && inst.charge + 1 >= need;
-      return `<div class="wrow ${on ? "on" : "off"}">
-        <img src="${SB.img(d.icon)}" alt="">
-        <div class="wn">${d.name}</div>
-        <div class="wchg">${pipRow(Math.min(inst.charge, need), need, need)}</div>
-        <div class="wpow">${d.drone ? "자율" : d.power}</div>
-        <div class="wfire">${d.tags.includes("repair") ? "수리" : d.tags.includes("buff") ? "회피" : d.tags.includes("ion") ? "이온 " + d.dmg : d.tags.includes("loot") ? "인양 " + d.dmg : d.tags.includes("spread") ? "산포 " + d.dmg : "피해 " + d.dmg + (d.shots > 1 ? "×" + d.shots : "")}</div>
-        <button class="wtoggle" data-act="weapon:${i}" title="${d.drone ? "드론은 동력 없이 작동합니다" : "동력 " + d.power}">${d.drone ? (willFire ? "발사" : "자율") : on ? (willFire ? "발사" : "장전") : "꺼짐"}</button>
+      const powered = !!run.weapons[i].powered;
+      const willFire = powered && inst.charge + 1 >= need;
+      const kind = d.tags.includes("repair") ? "수리" : d.tags.includes("buff") ? "회피" : d.tags.includes("ion") ? "이온" : d.tags.includes("loot") ? "인양" : d.tags.includes("spread") ? "산포" : d.tags.includes("wardAdd") ? "방벽" : "피해";
+      const val = (kind === "피해" || kind === "이온" || kind === "인양") ? d.dmg + (d.shots > 1 ? "×" + d.shots : "") : "";
+      const state = d.drone ? (willFire ? "발진 준비" : "자율 충전") : !powered ? "동력 " + d.power + " 필요" : willFire ? "발사 준비" : `충전 ${Math.min(inst.charge, need)}/${need}`;
+      return `<div class="wcard ${willFire ? "ready" : ""} ${powered ? "on" : "off"} ${d.drone ? "drone" : ""} ${UI.coach === 1 && i === 0 ? "want" : ""}" data-act="weapon:${i}" role="button" aria-label="${d.name}">
+        <img class="wicon" src="${SB.img(d.icon)}" alt="">
+        <div class="wmid">
+          <div class="wtitle"><b>${d.name}</b><span class="wkind">${kind}${val ? " " + val : ""}</span></div>
+          <div class="wcharge">${pipRow(Math.min(inst.charge, need), need, need)}<span class="wstate">${state}</span></div>
+        </div>
+        <span class="wgo">${willFire ? "발사!" : d.drone ? "자율" : powered ? "충전 중" : "장전"}</span>
       </div>`;
-    }).join("");
+    }).join("") || `<div class="wcard off" style="justify-content:center"><span class="wstate">장착된 무기가 없습니다 — 포대를 수리하거나 무기를 얻으세요</span></div>`;
 
-    const steam = abilitiesFor(run).map((a) => `<button class="sbtn" data-act="steam:${a.id}" ${b.steam < a.cost ? "disabled" : ""}>${a.name}<small>증기 ${a.cost} · ${a.d}</small></button>`).join("");
+    const steam = `<div class="steam-row">
+      <div class="steam-meter">증기<b>${b.steam}</b><s>/${b.steamMax}</s></div>
+      ${abilitiesFor(run).map((a) => `<button class="sbtn" data-act="steam:${a.id}" ${b.steam < a.cost ? "disabled" : ""}><b>${a.name}</b><span>${a.d}</span></button>`).join("")}
+    </div>`;
 
-    const willFire = b.weapons.some((inst, i) => run.weapons[i].powered && inst.charge + 1 >= SB.chargeTicks(run, inst.id));
-    const log = b.log.slice(-2).reverse().map((l) => `<div class="${l.t[0]}">${esc(l.msg)}</div>`).join("");
+    const readyCount = b.weapons.filter((inst, i) => run.weapons[i].powered && inst.charge + 1 >= SB.chargeTicks(run, inst.id)).length;
+    const last = b.log.length ? b.log[b.log.length - 1] : null;
 
-    const sid = run.map.sector.id;
     const sky = sid === 2
       ? "radial-gradient(120% 80% at 50% 10%, #6b7f9e 0%, #405672 40%, #24344a 75%, #131c2a 100%)"
       : sid === 3
       ? "radial-gradient(120% 80% at 50% 10%, #b06a45 0%, #7a3f30 40%, #3d201c 75%, #1a0e0c 100%)"
       : "radial-gradient(120% 80% at 50% 10%, #f2cc7b 0%, #d9a45f 40%, #9b7550 75%, #4a3a30 100%)";
     const isle = sid === 1 ? "sky_isle_a" : "sky_isle_b";
+
     return `<div class="battle" style="--sky:${sky}">
       <img class="battle-bg" src="${SB.img(run.map.sector.bg)}" alt=""><div class="battle-shade"></div>
-      <div class="bt-top">
-        <button class="icon-btn" data-act="pause">Ⅱ</button>
-        <span>${run.map.sector.name}</span>
-        <span class="muted">· ${SB.SHIP[run.shipId].name}</span>
-        <span class="tick">박자 <b>${b.tick}</b></span>
-        <button class="icon-btn" data-act="battlehelp">?</button>
-      </div>
-      <div class="enemy-panel panel">
-        <div class="ep-head">
-          <div class="ep-name">${E.name}${E.boss ? '<span class="boss-tag">보스</span>' : E.elite ? '<span class="boss-tag">정예</span>' : ""}</div>
-          <div class="ep-hull"><div class="bar enemy"><i style="width:${(E.hull / E.hullMax) * 100}%"></i><span>${E.hull} / ${E.hullMax}</span></div></div>
+
+      <div class="enemy-hud">
+        <div class="eh-row">
+          <div class="eh-name">${esc(E.name)}${E.boss ? '<span class="botag">보스</span>' : E.elite ? '<span class="botag">정예</span>' : ""}${E.enraged ? '<span class="botag rage">격노</span>' : ""}</div>
+          <div class="eh-hull"><div class="bar enemy"><i style="width:${(E.hull / E.hullMax) * 100}%"></i><span>${E.hull} / ${E.hullMax}</span></div></div>
+          <button class="icon-btn hud-btn" data-act="battlehelp" aria-label="전투 도움말">?</button>
+          <button class="icon-btn hud-btn" data-act="pause" aria-label="일시정지">Ⅱ</button>
         </div>
-        <div class="ep-stats">
+        <div class="eh-sub">
           <span class="chip">방벽 <b>${E.ward}</b></span>
           <span class="chip">회피 <b>${E.evade}%</b></span>
-          ${E.enraged ? '<span class="chip warn">격노</span>' : ""}
-          <span class="grow"></span>
-          <span class="tiny muted">구획을 탭해 표적 지정</span>
+          ${threat}
         </div>
-        <div class="ep-rooms">${enemyRooms}</div>
-        <div class="tele">${teleRows || '<div class="tele-row" style="opacity:.55">적 포문이 침묵하고 있다.</div>'}</div>
+        <div class="eh-targets ${UI.coach === 0 ? "want" : ""}">${tchips}</div>
       </div>
-      <div class="lane s${sid}">
+
+      <div class="lane s${sid} ${incoming ? "incoming" : ""}">
         <div class="sky-far" style="background-image:url('${SB.img(run.map.sector.bg)}')"></div>
         <div class="sky-haze"></div>
         <div class="weather"></div>
@@ -443,130 +461,239 @@
         <div class="speedline l1"></div>
         <div class="speedline l2"></div>
         <div class="sea"></div>
-        <img class="ship us" src="${SB.img(SB.SHIP[run.shipId].sprite)}" alt="">
-        <img class="ship them" src="${SB.img(E.sprite)}" alt="">
-      </div>
-      <div class="op-head">
-        <span class="nm">${SB.SHIP[run.shipId].name}</span>
-        <span class="perk-chip">◆ ${SB.SHIP[run.shipId].perkName}</span>
-        <div class="bar hull"><i style="width:${(b.hull / b.hullMax) * 100}%"></i><span>${b.hull} / ${b.hullMax}</span></div>
-        <span class="chip">동력 <b>${SB.freePower(run)}</b></span>
-      </div>
-      <div class="rooms">${rooms}</div>
-      <div class="room-detail">
-        <div class="rdname">${sel.name}</div>
-        <div class="rdinfo">${detail}${crewCount ? ` · 선원 ${crewCount}명` : ""}${crewBonus ? "<br>" + crewBonus : ""}${UI.selCrew != null ? '<br><span style="color:#ffcf8a">이동할 구획을 탭하세요</span>' : ""}</div>
-        <div class="power-ctl">
-          <button class="pbtn" data-act="power:${UI.selRoom}:-1" ${run.power[UI.selRoom] <= 0 ? "disabled" : ""}>−</button>
-          <span class="val num">${run.power[UI.selRoom]}/${eff(UI.selRoom)}</span>
-          <button class="pbtn" data-act="power:${UI.selRoom}:1" ${run.power[UI.selRoom] >= eff(UI.selRoom) || SB.freePower(run) <= 0 ? "disabled" : ""}>+</button>
+        <div class="shipbox us"><img class="ship us" src="${SB.img(ship.sprite)}" alt="">
+          ${SB.ROOMS.map((r) => {
+            const a2 = US_ANCHOR[r.id];
+            let h = "";
+            if (b.fires[r.id]) h += `<img class="sst fi" data-room="${r.id}" data-dy="-5" src="${SB.img("w_flame")}" alt="화재" style="left:${a2[0]}%;top:${a2[1]}%">`;
+            if (b.breaches[r.id]) h += `<img class="sst br" data-room="${r.id}" data-dy="7" src="${SB.img("s_hull")}" alt="파공" style="left:${a2[0]}%;top:${a2[1]}%">`;
+            if (run.systems[r.id].ion) h += `<img class="sst io" data-room="${r.id}" data-dx="7" src="${SB.img("w_ion")}" alt="이온" style="left:${a2[0]}%;top:${a2[1]}%">`;
+            return h;
+          }).join("")}
         </div>
+        <div class="shipbox them ${UI.coach === 0 ? "want" : ""}">
+          <img class="ship them" src="${SB.img(E.sprite)}" alt="">
+          ${esm}
+          ${aim}
+        </div>
+        <div class="turn-flag"><span>턴</span><b>${b.tick}</b></div>
+        ${incoming ? '<div class="incoming-tag">적 포격 준비</div>' : ""}
       </div>
-      ${hangar}
+
+      <div class="me-hud">
+        <span class="mh-name">${ship.name}</span>
+        <div class="bar hull"><i style="width:${(b.hull / b.hullMax) * 100}%"></i><span>선체 ${b.hull} / ${b.hullMax}</span></div>
+        <span class="pwr-free ${SB.freePower(run) > 0 ? "has" : ""}">여유 동력 <b>${SB.freePower(run)}</b></span>
+      </div>
+
+      <div class="power-row">${tiles}</div>
       <div class="weapons">${wrows}</div>
-      <div class="steam-row">${steam}</div>
+      ${steam}
+      <div class="ticker ${last ? last.t[0] : ""}">${last ? esc(last.msg) : "적 함선의 급소를 눌러 표적을 정하고, 무기를 장전한 뒤 일제사격하세요."}</div>
+
+      ${UI.coach != null ? `<div class="coach"><div class="coach-t">${COACH[UI.coach]}</div><button class="coach-x" data-act="coachskip">건너뛰기</button></div>` : ""}
       <div class="actions">
-        <button class="volley-btn ${willFire ? "" : "wait"}" data-act="volley">${willFire ? "일제사격" : "다음 박자"} <span style="font-size:10px;opacity:.8">박자 ${b.tick + 1}</span></button>
+        <button class="volley-btn ${readyCount ? "" : "wait"} ${UI.coach === 2 ? "want" : ""}" data-act="volley">
+          <span class="vb-main">${readyCount ? "일제사격" : "다음 턴"}</span>
+          <span class="vb-sub">${readyCount ? `준비된 무기 ${readyCount}문 발사 · 다음 턴으로` : "발사 준비된 무기 없음 · 다음 턴으로"}</span>
+        </button>
         <button class="auto-btn ${UI.auto ? "on" : ""}" data-act="auto">${UI.auto ? "자동<br>" + UI.meta.settings.speed + "x" : "수동"}</button>
       </div>
-      <div class="blog">${log}</div>
     </div>`;
   }
 
-  function shipPoint(lane, sel, dx, dy) {
-    const el = lane.querySelector("img.ship" + sel);
+  /* ---------- 전장 좌표 ---------- */
+  // object-fit: contain 으로 상자 안에 실제로 그려진 그림 영역을 구한다
+  function artBox(box) {
+    const img = box.querySelector("img.ship");
+    const r = box.getBoundingClientRect();
+    const nat = img && img.naturalWidth ? img.naturalWidth / img.naturalHeight : 1.92;
+    let w = r.width, h = w / nat;
+    if (h > r.height) { h = r.height; w = h * nat; }
+    return { left: r.left + (r.width - w) / 2, top: r.top + (r.height - h) / 2, width: w, height: h };
+  }
+  function lanePoint(lane, side, room) {
     const lr = lane.getBoundingClientRect();
-    if (!el) return { x: lr.width * (sel === ".them" ? 0.78 : 0.22), y: lr.height * 0.48 };
-    const r = el.getBoundingClientRect();
-    return { x: r.left - lr.left + r.width / 2 + (dx || 0), y: r.top - lr.top + r.height / 2 + (dy || 0) };
+    const box = lane.querySelector(".shipbox." + side);
+    if (!box) return { x: lr.width / 2, y: lr.height / 2 };
+    const r = artBox(box);
+    const a = (side === "us" ? US_ANCHOR : THEM_ANCHOR)[room] || [50, 50];
+    return { x: r.left - lr.left + (r.width * a[0]) / 100, y: r.top - lr.top + (r.height * a[1]) / 100 };
+  }
+  // 조준선·상태 아이콘을 실제 그림 위 좌표에 붙인다
+  function placeShipMarks() {
+    const lane = document.querySelector(".lane");
+    if (!lane) return;
+    lane.querySelectorAll(".shipbox").forEach((box) => {
+      const side = box.classList.contains("us") ? "us" : "them";
+      // .shipbox 가 position:absolute 이므로 자식의 left/top 은 상자 기준 좌표다
+      const bb = box.getBoundingClientRect();
+      const r = artBox(box);
+      const put = (el, room, dx, dy) => {
+        const a = (side === "us" ? US_ANCHOR : THEM_ANCHOR)[room] || [50, 50];
+        el.style.left = Math.round(r.left - bb.left + (r.width * (a[0] + (dx || 0))) / 100) + "px";
+        el.style.top = Math.round(r.top - bb.top + (r.height * (a[1] + (dy || 0))) / 100) + "px";
+      };
+      const aim = box.querySelector(".aim");
+      if (aim) put(aim, aim.getAttribute("data-room"));
+      box.querySelectorAll(".sst").forEach((el) => put(el, el.getAttribute("data-room"), Number(el.getAttribute("data-dx") || 0), Number(el.getAttribute("data-dy") || 0)));
+    });
+  }
+
+  function fxNode(lane, cls, x, y) {
+    const el = document.createElement("div");
+    el.className = cls;
+    el.style.left = Math.round(x) + "px";
+    el.style.top = Math.round(y) + "px";
+    lane.appendChild(el);
+    return el;
+  }
+  function autoRemove(el, ms) { setTimeout(() => { if (el && el.isConnected) el.remove(); }, ms); return el; }
+
+  /* 포구 섬광 → 포탄 궤적 → 착탄 */
+  function shoot(lane, from, to, opts) {
+    opts = opts || {};
+    const en = opts.enemy;
+    autoRemove(fxNode(lane, "muzzle " + (en ? "en" : ""), from.x, from.y), 340);
+    if (en) autoRemove(fxNode(lane, "puff", from.x, from.y), 700);
+    const dx = to.x - from.x, dy = to.y - from.y;
+    const dist = Math.hypot(dx, dy);
+    const dur = Math.max(180, Math.min(330, dist * 1.05));
+    const arc = Math.min(54, dist * 0.19);
+    const p = document.createElement("i");
+    p.className = "shell" + (en ? " en" : "") + (opts.kind === "ion" ? " io" : "") + (opts.kind === "wide" ? " wide" : "");
+    p.style.left = Math.round(from.x) + "px";
+    p.style.top = Math.round(from.y) + "px";
+    lane.appendChild(p);
+    const anim = p.animate([
+      { transform: "translate(0,0) scale(.55)", opacity: 1 },
+      { transform: `translate(${(dx * 0.45).toFixed(1)}px, ${(dy * 0.45 - arc).toFixed(1)}px) scale(1)`, offset: 0.5 },
+      { transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(.85)`, opacity: 1 },
+    ], { duration: dur, easing: "cubic-bezier(.3,.35,.65,1)", fill: "forwards" });
+    anim.onfinish = () => { p.remove(); if (opts.hit) opts.hit(); };
+  }
+
+  /* 착탄 — 폭발 + 피해 숫자 + 함선 흔들림 */
+  function boom(lane, x, y, kind, dmg) {
+    autoRemove(fxNode(lane, "boom " + (kind || ""), x, y), 700);
+    autoRemove(fxNode(lane, "boomflash " + (kind || ""), x, y), 340);
+    for (let i = 0; i < 7; i++) {
+      const a2 = Math.random() * Math.PI * 2, dd = 16 + Math.random() * 30;
+      const el2 = fxNode(lane, "debris", x, y);
+      el2.style.background = i % 2 ? "#ffd06a" : "#ff8a3a";
+      const an = el2.animate([
+        { transform: "translate(-50%,-50%) scale(1)", opacity: 1 },
+        { transform: `translate(${(Math.cos(a2) * dd).toFixed(1)}px, ${(Math.sin(a2) * dd + 12).toFixed(1)}px) scale(.4)`, opacity: 0 },
+      ], { duration: 380 + Math.random() * 260, easing: "cubic-bezier(.2,.7,.4,1)" });
+      an.onfinish = () => el2.remove();
+    }
+    if (dmg) {
+      const n = autoRemove(fxNode(lane, "dmgnum " + (kind === "enemy" ? "us" : ""), x, y - 20), 1300);
+      n.textContent = (kind === "enemy" ? "−" : "") + dmg;
+    }
+    const box = lane.querySelector(kind === "enemy" ? ".shipbox.us" : ".shipbox.them");
+    if (box) {
+      box.classList.add("shake", "flash");
+      setTimeout(() => box.classList.remove("shake", "flash"), 200);
+    }
+    lane.classList.remove("jolt");
+    void lane.offsetWidth;
+    lane.classList.add("jolt");
+    setTimeout(() => lane.classList.remove("jolt"), 220);
+  }
+  function shieldPop(lane, x, y, en) {
+    autoRemove(fxNode(lane, "shieldring" + (en ? " en" : ""), x, y), 620);
+    const t = autoRemove(fxNode(lane, "floattxt", x, y - 10), 820);
+    t.textContent = "방벽";
   }
 
   function afterBattleRender() {
-    if (!UI.battle) return;
-    if (UI.battle._fx && UI.battle._fx.length) {
-      const fx = UI.battle._fx;
-      UI.battle._fx = null;
-      const lane = document.querySelector(".lane");
-      if (!lane) return;
-      let hitSfx = 0;
-      fx.forEach((f, i) => {
-        setTimeout(() => {
-          if (!lane.isConnected) return;
-          if (f.kind === "volley" || f.kind === "hit") {
-            const m = document.createElement("div");
-            m.className = "muzzle";
-            m.style.left = f.from === "enemy" ? "82%" : "18%";
-            m.style.top = "36%";
-            lane.appendChild(m);
-            setTimeout(() => m.remove(), 340);
-            if (f.from === "player") {
-              const im = document.createElement("div");
-              im.className = "impact";
-              im.style.left = "78%";
-              im.style.top = "30%";
-              lane.appendChild(im);
-              setTimeout(() => im.remove(), 470);
-            }
-          }
-          if (f.kind === "hit" || f.kind === "miss" || f.kind === "block" || f.kind === "dodge") {
-            const el = document.createElement("div");
-            el.className = "dmgnum" + (f.from === "enemy" ? " us" : "") + (f.kind === "miss" || f.kind === "dodge" ? " miss" : "");
-            el.textContent = f.kind === "hit" ? "-" + f.dmg : f.kind === "block" ? "방벽" : "회피";
-            el.style.left = f.from === "enemy" ? "24%" : "68%";
-            el.style.top = "22px";
-            lane.appendChild(el);
-            const b = document.querySelector(".lane");
-            if (b) { b.classList.add("hit"); setTimeout(() => b.classList.remove("hit"), 280); }
-            if (f.kind === "hit") {
-              hitSfx++;
-              if (hitSfx < 3) sfx(f.from === "enemy" ? "hit" : "cannon");
-              if (f.from === "enemy") screenFlash();
-            }
-            else if (f.kind === "block") sfx("shield");
-            else sfx("dodge");
-          } else if (f.kind === "volley") {
-            const el = document.createElement("div");
-            el.className = "tracer";
-            el.style.left = "22%"; el.style.top = "44px";
-            lane.appendChild(el);
-            setTimeout(() => el.remove(), 460);
-          } else if (f.kind === "ion") {
-            sfx("ion");
-            const p2 = shipPoint(lane, ".them", -18, 0);
-            const arc = document.createElement("div");
-            arc.className = "ionarc";
-            arc.style.left = p2.x + "px"; arc.style.top = p2.y + "px";
-            lane.appendChild(arc);
-            setTimeout(() => arc.remove(), 620);
-          } else if (f.kind === "loot") {
-            sfx("loot");
-            const p2 = shipPoint(lane, ".them", -10, 10);
-            const sp = document.createElement("div");
-            sp.className = "lootspark";
-            sp.style.left = p2.x + "px"; sp.style.top = p2.y + "px";
-            lane.appendChild(sp);
-            setTimeout(() => sp.remove(), 700);
-          } else if (f.kind === "drone") {
-            const d = SB.WEAPONS[f.id];
-            if (d) {
-              const im = document.createElement("img");
-              im.className = "drone-fly";
-              im.src = SB.img(d.icon);
-              im.alt = "";
-              lane.appendChild(im);
-              setTimeout(() => im.remove(), 620);
-            }
-            sfx("drone");
-          } else if (f.kind === "repair") sfx("repair");
-          else if (f.kind === "buff") sfx("steam");
-        }, i * 95);
-      });
-    }
+    const b = UI.battle;
+    if (!b) return;
+    placeShipMarks();
+    const fx = b._fx;
+    b._fx = null;
+    if (!fx || !fx.length) return;
+    const lane = document.querySelector(".lane");
+    if (!lane) return;
+    const isP = (f) => (f.from || "player") === "player";
+    let t = 0, last = 0;
+
+    const playerTarget = b.target || "gun";
+    fx.forEach((f) => {
+      if (f.kind === "volley") return;
+      const seq = (delay, fn) => setTimeout(() => { if (lane.isConnected) fn(); }, delay);
+
+      if (f.kind === "hit") {
+        const room = f.room || playerTarget;
+        const pl = isP(f);
+        const from = lanePoint(lane, pl ? "us" : "them", pl ? "gun" : "gun");
+        const to = lanePoint(lane, pl ? "them" : "us", room);
+        const d = t; t += 110; last = Math.max(last, d + 440);
+        seq(d, () => {
+          if (pl) sfx("cannon");
+          shoot(lane, from, to, {
+            enemy: !pl,
+            hit: () => {
+              boom(lane, to.x, to.y - 2, pl ? "" : "enemy", f.dmg);
+              sfx(pl ? "hit" : "hit");
+              if (!pl) { screenFlash(); const app = document.getElementById("app"); if (app) { app.classList.add("shake"); setTimeout(() => app.classList.remove("shake"), 400); } }
+            },
+          });
+        });
+      } else if (f.kind === "block") {
+        const pl = isP(f);
+        const room = f.room || playerTarget;
+        const from = lanePoint(lane, pl ? "us" : "them", "gun");
+        const to = lanePoint(lane, pl ? "them" : "us", room);
+        const d = t; t += 110; last = Math.max(last, d + 440);
+        seq(d, () => shoot(lane, from, to, { enemy: !pl, hit: () => { shieldPop(lane, to.x, to.y, !pl); sfx("shield"); } }));
+      } else if (f.kind === "miss" || f.kind === "dodge") {
+        const pl = isP(f);
+        const from = lanePoint(lane, pl ? "us" : "them", "gun");
+        const base = lanePoint(lane, pl ? "them" : "us", f.room || playerTarget);
+        const to = { x: base.x + (pl ? -46 : 46), y: base.y - 44 };
+        const d = t; t += 110; last = Math.max(last, d + 440);
+        seq(d, () => shoot(lane, from, to, {
+          enemy: !pl, kind: "wide",
+          hit: () => { const tx = autoRemove(fxNode(lane, "floattxt", to.x, to.y), 760); tx.textContent = "빗나감"; sfx("dodge"); },
+        }));
+      } else if (f.kind === "ion") {
+        const to = lanePoint(lane, "them", f.room || playerTarget); const d = t; t += 130; last = Math.max(last, d + 620);
+        seq(d, () => { autoRemove(fxNode(lane, "ionburst", to.x, to.y), 640); sfx("ion"); });
+      } else if (f.kind === "loot") {
+        const to = lanePoint(lane, "them", playerTarget); const d = t; t += 120; last = Math.max(last, d + 700);
+        seq(d, () => { autoRemove(fxNode(lane, "lootspark", to.x, to.y), 700); const tx = autoRemove(fxNode(lane, "floattxt gold", to.x, to.y - 26), 760); tx.textContent = "잔해 +2"; sfx("loot"); });
+      } else if (f.kind === "drone") {
+        const d = SB.WEAPONS[f.id];
+        const from = lanePoint(lane, "us", "gun");
+        const to = lanePoint(lane, "them", playerTarget);
+        const el = autoRemove(fxNode(lane, "dronefly", from.x, from.y), 900);
+        el.innerHTML = d ? `<img src="${SB.img(d.icon)}" alt="">` : "";
+        el.animate([
+          { transform: "translate(-50%,-50%) scale(.7)", opacity: 0 },
+          { transform: `translate(${(to.x - from.x) * 0.5}px, ${(to.y - from.y) * 0.5 - 40}px) translate(-50%,-50%) scale(1)`, offset: 0.55, opacity: 1 },
+          { transform: `translate(${to.x - from.x}px, ${to.y - from.y}px) translate(-50%,-50%) scale(1.05)`, opacity: 0 },
+        ], { duration: 760, easing: "ease-out" });
+        last = Math.max(last, t + 700);
+        sfx("drone");
+      } else if (f.kind === "repair") {
+        const p2 = lanePoint(lane, "us", "workshop");
+        autoRemove(fxNode(lane, "repairspark", p2.x, p2.y), 800);
+        sfx("repair");
+      } else if (f.kind === "buff") {
+        sfx("steam");
+        const p2 = lanePoint(lane, "us", "helm");
+        autoRemove(fxNode(lane, "buffring", p2.x, p2.y), 700);
+      }
+    });
+    UI.fxLock = Date.now() + Math.min(900, last + 100);
   }
 
   function doVolley() {
     const b = UI.battle;
     if (!b || b.phase !== "plan" || UI.busy) return;
+    if (UI.fxLock && Date.now() < UI.fxLock) return;
     UI.busy = true;
     sbAutoStop();
     sfx("click");
@@ -576,6 +703,7 @@
     checkBattleEnd();
     UI.busy = false;
     if (b.phase === "plan") checkBattleWarnings(b);
+    if (UI.coach === 2) setCoach(null);
   }
 
   function checkBattleWarnings(b) {
@@ -585,21 +713,20 @@
       toast("포대가 파손되었습니다 — 선원을 포대로 보내 수리하세요", 2600);
     } else if (!b._warnLoad && b.tick > 0 && b.weapons.every((w, i) => !run.weapons[i].powered) && !b._warnLoadShown) {
       b._warnLoadShown = true;
-      toast("장전된 무기가 없습니다 — 무기 행의 장전을 켜세요", 2400);
+      toast("장전된 무기가 없습니다 — 무기를 눌러 장전하세요", 2400);
     }
   }
 
   function checkBattleEnd() {
     const b = UI.battle;
     if (!b) return;
-    // 전투 참조를 붙잡아 둔다 — 빠르게 다음 전투를 시작해도 이전 타이머가 새 전투를 건드리지 않게
     if (b.phase === "won") {
       banner("격침!", ""); sfx("win");
-      setTimeout(() => { if (UI.battle === b) onBattleWin(); }, 900);
+      setTimeout(() => { if (UI.battle === b) onBattleWin(); }, 1100);
     } else if (b.phase === "lost") {
       banner("침몰", "lose");
       if (UI.meta.settings.sound !== false) SB.Audio.sfx("lose");
-      setTimeout(() => { if (UI.battle === b) onBattleLost(); }, 900);
+      setTimeout(() => { if (UI.battle === b) onBattleLost(); }, 1100);
     } else if (UI.auto) scheduleAuto();
   }
 
@@ -608,7 +735,7 @@
     const speed = UI.meta.settings.speed || 1;
     UI.autoTimer = setTimeout(() => {
       if (UI.auto && UI.battle && UI.battle.phase === "plan") doVolley();
-    }, Math.round(2300 / speed));
+    }, Math.round(2400 / speed));
   }
   function sbAutoStop() { if (UI.autoTimer) { clearTimeout(UI.autoTimer); UI.autoTimer = null; } }
 
@@ -651,7 +778,6 @@
     run.hull = 0;
     run.finished = true;
     run.won = false;
-    run.stats.bosses = run.stats.bosses;
     UI.battle = null;
     const got = finishRun();
     sfx("lose");
@@ -988,7 +1114,7 @@
       <div style="padding:8px 10px;display:flex;flex-direction:column;gap:5px">
         <div class="panel"><div class="setting"><div><div class="sn">효과음</div><div class="sd">버튼·포격·피격 소리</div></div><div class="switch ${s.sound ? "on" : ""}" data-act="togglesound"><i></i></div></div></div>
         <div class="panel"><div class="setting"><div><div class="sn">배경 음악</div><div class="sd">칩튠 항해곡</div></div><div class="switch ${s.music ? "on" : ""}" data-act="togglemusic"><i></i></div></div></div>
-        <div class="panel"><div class="setting"><div><div class="sn">자동 진행</div><div class="sd">전투 박자를 자동으로 넘깁니다</div></div><div class="switch ${s.auto ? "on" : ""}" data-act="toggleauto"><i></i></div></div></div>
+        <div class="panel"><div class="setting"><div><div class="sn">자동 진행</div><div class="sd">전투 턴를 자동으로 넘깁니다</div></div><div class="switch ${s.auto ? "on" : ""}" data-act="toggleauto"><i></i></div></div></div>
         <div class="panel"><div class="setting"><div><div class="sn">속도</div><div class="sd">자동 진행 속도</div></div><button class="btn small ghost" data-act="speed">${s.speed}x</button></div></div>
         <div class="panel"><div class="setting"><div><div class="sn">조작 안내</div><div class="sd">전투 화면의 ? 버튼에서 다시 볼 수 있습니다</div></div><button class="btn small ghost" data-act="battlehelp">보기</button></div></div>
         <div class="hr"></div>
@@ -1004,23 +1130,21 @@
     UI.battle = SB.startBattle(run, enemyId, opts);
     UI.battle.opts = opts;
     UI.selRoom = "gun";
+    UI.selCrew = null;
+    UI.fxLock = 0;
     clearToast();
     UI.screen = "battle";
     UI.auto = !!UI.meta.settings.auto;
     SB.Audio.setMood(UI.battle.enemy.boss ? "boss" : "battle");
     render();
     if (UI.battle.enemy.boss && !opts.eventBattle) setTimeout(() => { if (UI.screen === "battle") showBossIntro(UI.battle.enemy); }, 120);
-    if (!UI.meta.seenTutorial) {
-      UI.meta.seenTutorial = true;
+    // 첫 전투에만 3단계 화살표 안내 — 직접 눌러 보며 배운다
+    if (!UI.meta.seenCoach) {
+      UI.meta.seenCoach = true;
       saveMeta();
-      setTimeout(() => {
-        modal("전투는 이렇게", `<b>1. 구획을 탭</b>해 동력을 −/+ 로 나눕니다.<br>
-          <b>2. 적 구획을 탭</b>해 표적을 정합니다.<br>
-          <b>3. 무기 행의 장전</b>을 켜면 충전이 시작됩니다.<br>
-          <b>4. 일제사격</b>을 누르면 충전된 무기가 발사되고, 적의 예고 사격도 같은 박자에 해소됩니다.<br><br>
-          오른쪽 위 <b>?</b> 버튼에서 언제든 다시 볼 수 있습니다.`, [{ label: "출항!" }]);
-      }, 320);
-    }
+      UI.coach = 0;
+      render();
+    } else UI.coach = null;
     if (UI.auto) scheduleAuto();
   }
 
@@ -1081,29 +1205,60 @@
       if (UI.run.power[a] > SB.effCap(UI.run, a)) UI.run.power[a] = SB.effCap(UI.run, a);
       sfx("repair"); toast(SB.ROOM[a].name + " 1칸 수리"); saveRun(); render();
     },
-    target: (a) => { UI.battle.target = a; sfx("select"); render(); },
-    room: (a) => {
-      if (UI.selCrew != null && UI.battle) {
+    target: (a) => {
+      if (!UI.battle) return;
+      UI.battle.target = a; sfx("select");
+      if (UI.coach === 0) { setCoach(1); return; }
+      render();
+    },
+    crew: (a) => {
+      if (!UI.battle) return;
+      const i = Number(a);
+      if (UI.selCrew === i) { UI.selCrew = null; render(); return; }
+      UI.selCrew = i;
+      toast(UI.battle.crew[i].name + " — 옮길 구획을 누르세요", 1600); sfx("select"); render();
+    },
+    power: (a, b) => {
+      // 선원을 고른 상태라면, 구획 탭 = 그 구획으로 이동
+      if (UI.selCrew != null && UI.battle && Number(b) > 0) {
         const c = UI.battle.crew[UI.selCrew];
         if (c && c.hp > 0) { c.room = a; toast(c.name + " → " + SB.ROOM[a].name); sfx("select"); }
         UI.selCrew = null; render(); return;
       }
-      UI.selRoom = a; sfx("select"); render();
-    },
-    crew: (a) => {
-      if (!UI.battle) return;
-      UI.selCrew = Number(a); UI.selRoom = UI.battle.crew[Number(a)].room;
-      toast("이동할 구획을 탭하세요"); sfx("select"); render();
-    },
-    power: (a, b) => {
-      const ok = SB.allocate(UI.run, a, Number(b));
-      if (!ok) { toast(Number(b) > 0 ? (SB.freePower(UI.run) <= 0 ? "남은 동력이 없습니다" : "한계입니다") : "0 이하로 줄일 수 없습니다"); return; }
+      const run = UI.run, d = Number(b);
+      const ok = SB.allocate(run, a, d);
+      if (!ok) {
+        if (d > 0) {
+          if (SB.freePower(run) <= 0) { toast("여유 동력이 없습니다 — 다른 구획의 − 로 하나 빼 오세요", 2200); sfx("danger"); }
+          else toast(SB.ROOM[a].name + "은(는) 최대입니다", 1500);
+        } else toast("더 뺄 동력이 없습니다", 1400);
+        return;
+      }
       sfx("power"); render();
     },
     weapon: (a) => {
-      const ok = SB.toggleWeapon(UI.run, Number(a));
-      if (!ok) { toast("포대 동력이 부족합니다 — 다른 무기를 끄세요"); return; }
-      sfx("click"); render();
+      const i = Number(a), run = UI.run;
+      const inst = UI.battle && UI.battle.weapons[i];
+      if (!inst) return;
+      const def = SB.WEAPONS[inst.id];
+      if (def.drone) { HANDLERS.droneinfo(inst.id); return; }
+      if (run.weapons[i].powered) {
+        // 첫 안내 중에는 이미 장전된 무기를 눌러도 해제되지 않고 다음 단계로 넘어간다
+        if (UI.coach === 1) { sfx("click"); setCoach(2); return; }
+        SB.toggleWeapon(run, i); sfx("click"); render(); return;
+      }
+      let ok = SB.toggleWeapon(run, i);
+      if (!ok) {
+        // 포대 동력이 모자라면, 여유 동력에서 한 칸 당겨 자동 장전한다
+        if (SB.freePower(run) > 0) {
+          SB.allocate(run, "gun", 1);
+          ok = SB.toggleWeapon(run, i);
+          if (ok) toast("포대 동력 +1 — " + def.name + " 장전", 1500);
+        }
+        if (!ok) { toast("포대 동력이 모자랍니다 — 여유 동력도 없습니다", 2000); sfx("danger"); return; }
+      }
+      sfx("click");
+      if (UI.coach === 1) setCoach(2); else render();
     },
     steam: (a) => {
       const ok = SB.useAbility(UI.battle, a);
@@ -1125,18 +1280,19 @@
       render();
     },
     battlehelp: () => {
-      modal("전투 조작", `한 <b>박자</b>마다 모두 함께 움직입니다.<br><br>
-        1. 구획을 탭해 <b>동력 −/+</b>로 나눠 주세요.<br>
-        2. 적 구획을 탭해 <b>표적</b>을 정하세요.<br>
-        3. 무기 행의 <b>장전</b>을 켜면 충전이 시작됩니다.<br>
-        4. <b>일제사격</b>을 누르면 충전된 무기가 발사되고, 적의 예고 사격도 함께 해소됩니다.<br><br>
-        예고를 보고 방벽·회피·선원 배치로 대응하세요.<br><br>
+      modal("전투 조작", `<b>목표 — 적 비공정의 선체를 0으로.</b><br><br>
+        1. 적 함선 위 <b>급소(조타·방벽·포대·보일러)</b>를 누르면 표적이 그곳으로 바뀝니다. 포대를 부수면 적 사격이 약해집니다.<br>
+        2. 아래 <b>무기</b>를 누르면 장전됩니다(포대 동력이 모자라면 자동으로 한 칸 당겨 옵니다).<br>
+        3. <b>일제사격</b>을 누르면 준비된 무기가 한꺼번에 발사되고, 적의 예고 사격도 같은 턴에 풀립니다.<br>
+        4. <b>구획 타일</b>을 누르면 동력 +1, 왼쪽 <b>−</b>를 누르면 −1. 선원 아이콘을 누르면 그 선원을 다른 구획으로 옮깁니다.<br><br>
+        적 위협은 위쪽 빨간 줄과 <b>!</b> 표시로 미리 보입니다 — 방벽·회피·선원으로 막으세요.<br><br>
         <b>무기 특성</b><br>
-        · <b>이온</b> — 적 구획 2박자 봉인. 포대=사격 중지, 방벽=재생 중지, 조타=회피 -25%.<br>
+        · <b>이온</b> — 적 구획 2턴 봉인. 포대=사격 중지, 방벽=재생 중지, 조타=회피 -25%.<br>
         · <b>산포</b> — 표적과 옆 구획을 함께 긁습니다.<br>
         · <b>인양</b> — 명중할 때마다 잔해 +2.<br>
-        · <b>관통</b> 방벽 무시 · <b>정밀</b> 회피 무시 · <b>화재</b> 구획 연소 · <b>파공</b> 매 박자 선체 -1 · <b>광역</b> 전 구획.`, [{ label: "알겠습니다" }]);
+        · <b>관통</b> 방벽 무시 · <b>정밀</b> 회피 무시 · <b>화재</b> 구획 연소 · <b>파공</b> 매 턴 선체 -1 · <b>광역</b> 전 구획.`, [{ label: "알겠습니다" }]);
     },
+    coachskip: () => { sfx("click"); setCoach(null); },
     modal: (a) => { const act = modal._actions[Number(a)]; closeModal(); if (act && act.fn) act.fn(); },
     droneinfo: (a) => {
       const d = SB.WEAPONS[a];
@@ -1144,7 +1300,7 @@
       sfx("select");
       modal(`${d.name}`, `<b>동력 없이 스스로 뜨는 드론</b>입니다. 격납고에서 자율적으로 충전되고, 충전이 끝나면 일제사격 때 자동으로 발진합니다.<br><br>
         ${d.desc}<br><br>
-        <span class="tiny muted">충전 ${d.charge}박자 · ${d.shots ? "피해 " + d.dmg + (d.shots > 1 ? "×" + d.shots : "") : "지원 효과"}</span>`, [{ label: "알겠습니다" }]);
+        <span class="tiny muted">충전 ${d.charge}턴 · ${d.shots ? "피해 " + d.dmg + (d.shots > 1 ? "×" + d.shots : "") : "지원 효과"}</span>`, [{ label: "알겠습니다" }]);
     },
     choice: (a) => chooseEvent(Number(a)),
     pickweapon: (a) => {

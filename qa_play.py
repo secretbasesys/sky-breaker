@@ -24,7 +24,7 @@ with sync_playwright() as p:
     steps.append(('start', screen()))
 
     guard = 0
-    while guard < 45:
+    while guard < 120:
         guard += 1
         s = screen()
         if s == 'map':
@@ -36,16 +36,20 @@ with sync_playwright() as p:
             if screen() == 'battle':
                 page.evaluate("""() => { const m=document.querySelector('.modal-wrap:not([hidden]) [data-act="modal:0"]'); if(m) m.click(); }""")
                 page.wait_for_timeout(150)
-                for _ in range(60):
+                for _ in range(220):
                     if screen() != 'battle':
                         break
                     try:
                         page.click('[data-act="volley"]', timeout=2000)
                     except Exception:
                         pass
-                    page.wait_for_timeout(200)
+                    page.wait_for_timeout(150)
                 print('battle', screen(), flush=True)
         elif s == 'reward':
+            # 무기고가 가득 차면 교체 모달이 뜬다 — 첫 무기를 버리고 계속
+            if page.evaluate("() => !document.querySelector('#modal').hidden"):
+                page.evaluate("() => { const b=document.querySelector('#modal [data-act=\"modal:0\"]'); if(b) b.click(); }")
+                page.wait_for_timeout(250)
             for sel in ['[data-act="pickweapon:0"]', '[data-act="pickrelic:0"]', '[data-act="skipreward"]']:
                 try:
                     page.click(sel, timeout=1500); break
