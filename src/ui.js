@@ -929,7 +929,7 @@
     const st = run.stats;
     const ach = (r.ach || []).map((id) => { const a = SB.ACH.find((x) => x.id === id); return a ? `<span class="ach-pill">${a.name}</span>` : ""; }).join("");
     return `<div class="pad">
-      <img src="${SB.img(r.won ? "bg_ending" : "bg_boss")}" style="width:100%;height:120px;object-fit:cover;border:2px solid #6e4d17" alt="">
+      <img src="${SB.img(r.won ? "bg_ending" : "bg_boss")}" style="width:100%;height:min(32vh,200px);object-fit:cover;border:2px solid #6e4d17" alt="">
       <div class="res-title ${r.won ? "win" : "lose"}">${r.won ? "하늘을 건넜다" : "추락"}</div>
       <div class="center small muted">${r.won ? "폭풍 군주가 쓰러지고 항로가 열렸습니다." : run.map.sector.name + "에서 항해가 끝났습니다."}</div>
       <div class="panel res-stats" style="margin-top:10px">
@@ -940,9 +940,12 @@
         <span>받은 피해</span><b>${st.dmgTaken}</b>
         <span>방벽 방어</span><b>${st.blocked}</b>
         <span>회피</span><b>${st.dodges}</b>
+        <span>이온화</span><b>${st.ions || 0}</b>
+        <span>인양</span><b>${st.loot || 0}</b>
         <span>잔해</span><b>${st.scrap}</b>
       </div>
       ${ach ? `<div style="margin-top:8px">${ach}</div>` : ""}
+      <div class="tiny muted center" style="margin-top:10px">${SB.SHIP[run.shipId].name} · 승천 ${run.asc} · ${run.daily ? "오늘의 항해" : "시드 " + run.seed}</div>
       <div class="row" style="margin-top:12px">
         <button class="btn grow" data-act="again">다시 항해</button>
         <button class="btn ghost" data-act="nav:title">타이틀</button>
@@ -955,7 +958,8 @@
     const tabs = [["weapon", "무기"], ["relic", "유물"], ["enemy", "적"], ["ship", "함선"], ["event", "사건"]];
     let body = "";
     if (UI.codexTab === "weapon") {
-      body = `<div class="grid">${SB.WLIST.map((w) => `<div class="entry"><img src="${SB.img(w.icon)}" alt=""><div><div class="en">${w.name}</div><div class="ed">동력 ${w.power} · 피해 ${w.dmg}${w.shots > 1 ? "×" + w.shots : ""} · ${SB.RARITY_NAME[w.rarity]}</div></div></div>`).join("")}</div>`;
+      const TN = { pierce: "관통", precise: "정밀", fire: "화재", breach: "파공", hull: "선체", aoe: "광역", sbreak: "방벽분쇄", repair: "수리", buff: "회피", wardAdd: "방벽", drone: "드론", ion: "이온", spread: "산포", loot: "인양" };
+      body = `<div class="grid">${SB.WLIST.map((w) => `<div class="entry"><img src="${SB.img(w.icon)}" alt=""><div><div class="en">${w.name}</div><div class="ed">동력 ${w.power} · 피해 ${w.dmg}${w.shots > 1 ? "×" + w.shots : ""} · ${SB.RARITY_NAME[w.rarity]}${w.tags.length ? "<br>" + w.tags.map((t) => TN[t] || t).join("·") : ""}</div></div></div>`).join("")}</div>`;
     } else if (UI.codexTab === "relic") {
       body = `<div class="grid">${SB.RLIST.map((r) => `<div class="entry"><img src="${SB.img(r.icon)}" alt=""><div><div class="en">${r.name}</div><div class="ed">${r.desc}</div></div></div>`).join("")}</div>`;
     } else if (UI.codexTab === "enemy") {
