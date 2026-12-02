@@ -1,7 +1,7 @@
 /* ==== data.js — 스카이 브레이커 콘텐츠 ==== */
 window.SB = window.SB || {};
 
-SB.VERSION = "1.5.0";
+SB.VERSION = "1.5.1";
 
 SB.ROOMS = [
   { id: "helm", name: "조타실", icon: "s_helm", short: "조타", desc: "동력 1당 회피 +6%" },

@@ -431,6 +431,7 @@
       <div class="lane s${sid}">
         <div class="sky-far" style="background-image:url('${SB.img(run.map.sector.bg)}')"></div>
         <div class="sky-haze"></div>
+        <div class="weather"></div>
         <img class="sky-isle" src="${SB.img(isle)}" alt="">
         <img class="sky-wisp w1" src="${SB.img("sky_wisp_a")}" alt="">
         <img class="sky-cloud c1" src="${SB.img("sky_cloud_c")}" alt="">
@@ -470,6 +471,14 @@
       </div>
       <div class="blog">${log}</div>
     </div>`;
+  }
+
+  function shipPoint(lane, sel, dx, dy) {
+    const el = lane.querySelector("img.ship" + sel);
+    const lr = lane.getBoundingClientRect();
+    if (!el) return { x: lr.width * (sel === ".them" ? 0.78 : 0.22), y: lr.height * 0.48 };
+    const r = el.getBoundingClientRect();
+    return { x: r.left - lr.left + r.width / 2 + (dx || 0), y: r.top - lr.top + r.height / 2 + (dy || 0) };
   }
 
   function afterBattleRender() {
@@ -521,6 +530,22 @@
             el.style.left = "22%"; el.style.top = "44px";
             lane.appendChild(el);
             setTimeout(() => el.remove(), 460);
+          } else if (f.kind === "ion") {
+            sfx("ion");
+            const p2 = shipPoint(lane, ".them", -18, 0);
+            const arc = document.createElement("div");
+            arc.className = "ionarc";
+            arc.style.left = p2.x + "px"; arc.style.top = p2.y + "px";
+            lane.appendChild(arc);
+            setTimeout(() => arc.remove(), 620);
+          } else if (f.kind === "loot") {
+            sfx("loot");
+            const p2 = shipPoint(lane, ".them", -10, 10);
+            const sp = document.createElement("div");
+            sp.className = "lootspark";
+            sp.style.left = p2.x + "px"; sp.style.top = p2.y + "px";
+            lane.appendChild(sp);
+            setTimeout(() => sp.remove(), 700);
           } else if (f.kind === "drone") {
             const d = SB.WEAPONS[f.id];
             if (d) {
@@ -1101,7 +1126,12 @@
         2. 적 구획을 탭해 <b>표적</b>을 정하세요.<br>
         3. 무기 행의 <b>장전</b>을 켜면 충전이 시작됩니다.<br>
         4. <b>일제사격</b>을 누르면 충전된 무기가 발사되고, 적의 예고 사격도 함께 해소됩니다.<br><br>
-        예고를 보고 방벽·회피·선원 배치로 대응하세요.`, [{ label: "알겠습니다" }]);
+        예고를 보고 방벽·회피·선원 배치로 대응하세요.<br><br>
+        <b>무기 특성</b><br>
+        · <b>이온</b> — 적 구획 2박자 봉인. 포대=사격 중지, 방벽=재생 중지, 조타=회피 -25%.<br>
+        · <b>산포</b> — 표적과 옆 구획을 함께 긁습니다.<br>
+        · <b>인양</b> — 명중할 때마다 잔해 +2.<br>
+        · <b>관통</b> 방벽 무시 · <b>정밀</b> 회피 무시 · <b>화재</b> 구획 연소 · <b>파공</b> 매 박자 선체 -1 · <b>광역</b> 전 구획.`, [{ label: "알겠습니다" }]);
     },
     modal: (a) => { const act = modal._actions[Number(a)]; closeModal(); if (act && act.fn) act.fn(); },
     droneinfo: (a) => {

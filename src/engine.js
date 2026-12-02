@@ -781,6 +781,7 @@
       if (def.tags.includes("ion")) {
         E.ion[target] = 2;
         run.stats.ions++;
+        b.fx.push({ from: "player", kind: "ion", room: target });
         b.log.push({ t: "player", msg: `${SB.ROOM[target].name} 이온화 — 2박자 봉인` });
       }
       if (def.tags.includes("spread")) {
@@ -804,6 +805,7 @@
       run.scrap += 2;
       run.stats.scrap += 2;
       run.stats.loot = (run.stats.loot || 0) + 2;
+      b.fx.push({ from: "player", kind: "loot" });
       b.log.push({ t: "player", msg: `${def.name} — 잔해 +2 인양` });
     }
   }

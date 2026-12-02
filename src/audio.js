@@ -88,6 +88,12 @@
       tone(980, 0.07, "square", 0.05, null, 1400, 0.14);
     },
     alarm: () => { tone(880, 0.1, "square", 0.08); tone(660, 0.1, "square", 0.08, null, null, 0.12); },
+    ion: () => {
+      tone(1600, 0.05, "square", 0.07, null, 2400);
+      noise(0.22, 0.14, 3200, 0.02, null, "highpass");
+      tone(420, 0.18, "sawtooth", 0.06, null, 180, 0.04);
+    },
+    loot: () => { tone(1320, 0.05, "square", 0.07); tone(1760, 0.07, "square", 0.05, null, null, 0.05); noise(0.12, 0.06, 2400, 0.02, null, "highpass"); },
   };
 
   A.sfx = function (name) {
