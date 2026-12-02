@@ -52,7 +52,7 @@
       hull: ship.hull,
       scrap: Math.max(0, 45 - (asc || 0) * 4),
       caps: Object.assign({}, ship.caps),
-      systems: { helm: { dmg: 0 }, ward: { dmg: 0 }, gun: { dmg: 0 }, boiler: { dmg: 0 }, workshop: { dmg: 0 } },
+      systems: { helm: { dmg: 0, ion: 0 }, ward: { dmg: 0, ion: 0 }, gun: { dmg: 0, ion: 0 }, boiler: { dmg: 0, ion: 0 }, workshop: { dmg: 0, ion: 0 } },
       power: Object.assign({}, ship.power),
       slots: ship.slots,
       weapons: [],
@@ -214,7 +214,8 @@
 
   /* ---------------- 계산 ---------------- */
   SB.effCap = function (run, sys) {
-    return Math.max(0, run.caps[sys] - (run.systems[sys] ? run.systems[sys].dmg : 0));
+    const s = run.systems[sys] || { dmg: 0, ion: 0 };
+    return Math.max(0, run.caps[sys] - (s.dmg || 0) - ((s.ion || 0) > 0 ? 1 : 0));
   };
   SB.usedPower = function (run) {
     return SB.ROOMS.reduce((s, r) => s + (run.power[r.id] || 0), 0);
@@ -542,7 +543,7 @@
         });
         if (worst) {
           E.cells[worst.id] = Math.min(E.maxCells[worst.id], (E.cells[worst.id] || 0) + 1 + (E.repair ? 1 : 0));
-          b.log.push({ t: "enemy", msg: `${E.name}이(가) ${SB.ROOM[worst.id].name}을(를) 수리했다` });
+          b.log.push({ t: "enemy", msg: `${E.name} — ${SB.ROOM[worst.id].name} 수리` });
         }
       }
       const eWardMax = E.cells.ward || 0;
@@ -553,7 +554,7 @@
         b.log.push({ t: "enemy", msg: `${E.def.enrage.desc}` });
         if (E.boss) {
           E.weapons.push({ name: "분노의 일격", dmg: 3, charge: 0, need: 3, power: 2, tags: ["pierce", "aoe"], shots: 1, target: null });
-          b.log.push({ t: "enemy", msg: `${E.name}이(가) 분노의 일격을 준비한다` });
+          b.log.push({ t: "enemy", msg: `${E.name} — 분노의 일격 준비` });
         }
       }
     }
@@ -570,13 +571,13 @@
         if (b.fires[room].i <= 0) {
           delete b.fires[room];
           run.stats.fireFought++;
-          b.log.push({ t: "crew", msg: `${c.name}이(가) ${SB.ROOM[room].name}의 불을 껐다` });
+          b.log.push({ t: "crew", msg: `${c.name} — ${SB.ROOM[room].name} 소화` });
         }
       } else if (b.breaches[room]) {
         b.breaches[room].prog += (eng ? 2 : 1) + (c.cls === "medic" ? 1 : 0) + (SB.modValue(run, "breachFix") || 0);
         if (b.breaches[room].prog >= 2) {
           delete b.breaches[room];
-          b.log.push({ t: "crew", msg: `${c.name}이(가) 파공을 메웠다` });
+          b.log.push({ t: "crew", msg: `${c.name} — 파공 봉합` });
         }
       } else if (run.systems[room].dmg > 0) {
         const amount = (eng ? 2 : 1) + (SB.modValue(run, "repair") || 0);
@@ -586,7 +587,7 @@
           run.power[room] = SB.effCap(run, room);
           if (room === "gun") SB.reconcileGun(run);
         }
-        b.log.push({ t: "crew", msg: `${c.name}이(가) ${SB.ROOM[room].name}을(를) 수리했다` });
+        b.log.push({ t: "crew", msg: `${c.name} — ${SB.ROOM[room].name} 수리` });
       }
       if (c.cls === "medic") {
         b.crew.forEach((o) => {
@@ -608,6 +609,15 @@
       if (b.tick % rate === 0) b.ward = Math.min(wmax, b.ward + 1);
     }
     b.ward = Math.min(b.ward, wmax + 1);
+
+    // 이온화 회복
+    SB.ROOMS.forEach((r) => {
+      const st = run.systems[r.id];
+      if (st.ion > 0) {
+        st.ion--;
+        if (st.ion === 0) b.log.push({ t: "sys", msg: `${r.name}의 이온화가 풀렸다` });
+      }
+    });
 
     // 9. 상태 정리
     b.turnShield = 0;
@@ -768,6 +778,17 @@
         if (r.id === "gun") SB.reconcileGun(run);
       }
     });
+    if (w.tags.includes("ion")) {
+      run.systems[room].ion = 3;
+      b.log.push({ t: "enemy", msg: `${SB.ROOM[room].name} 이온화` });
+      b.fx.push({ from: "enemy", kind: "block", room });
+      SB.ROOMS.forEach((r) => {
+        if (run.power[r.id] > SB.effCap(run, r.id)) {
+          run.power[r.id] = SB.effCap(run, r.id);
+          if (r.id === "gun") SB.reconcileGun(run);
+        }
+      });
+    }
     if (w.tags.includes("fire") && !b.fires[room]) {
       b.fires[room] = { i: 2 };
       b.log.push({ t: "enemy", msg: `${SB.ROOM[room].name}에 불이 붙었다` });

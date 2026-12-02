@@ -150,6 +150,7 @@ b, .num { font-variant-numeric: tabular-nums; }
 .pip { width: 9px; height: 9px; background: #12262d; border: 1px solid #3f5f68; display: inline-block; }
 .pip.on { background: var(--brass2); border-color: #7a5514; box-shadow: inset 0 0 0 1px rgba(255,255,255,.3); }
 .pip.dmg { background: #6d2a1e; border-color: #a5472f; }
+.pip.ion { background: #2a6f9c; border-color: #79d6ff; box-shadow: 0 0 4px rgba(120,210,255,.7); }
 .pip.free { background: #2b4f57; border-color: #3f6b75; }
 .chip {
   display: inline-flex; align-items: center; gap: 3px;
@@ -186,7 +187,10 @@ b, .num { font-variant-numeric: tabular-nums; }
 .ship-meta .ds { font-size: 10px; color: #c2d2d2; margin-top: 2px; }
 .ship-stats { display: flex; gap: 8px; margin-top: 4px; font-size: 9px; color: var(--muted); }
 .ship-stats b { color: var(--txt); }
-.locked-veil { position: absolute; inset: 0; background: rgba(8,20,26,.72); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: #d8c7a5; }
+.locked-veil { display: none; }
+.ship-card.locked { opacity: .62; }
+.ship-card.locked .ship-thumb { filter: grayscale(.85) brightness(.7); }
+.locktag { display: inline-block; margin-left: 6px; font-size: 9px; font-weight: 800; color: #d8c7a5; border: 1px solid #8a6a3a; padding: 0 4px; vertical-align: 1px; }
 
 /* ---------- 지도 ---------- */
 .map-screen { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; overflow: hidden; }
@@ -524,6 +528,8 @@ b, .num { font-variant-numeric: tabular-nums; }
 .crewbonus { font-size: 9px; color: #9fe0ae; }
 :focus-visible { outline: 2px solid #ffd166; outline-offset: 2px; }
 
+.warn-line { flex: none; font-size: 9.5px; color: #ffcf8a; background: rgba(120,60,20,.35); border-left: 3px solid #c9922f; padding: 3px 6px; }
+
 </style>
 </head>
 <body>
@@ -545,7 +551,7 @@ window.SB = window.SB || {}; SB.assetMap = {"b_corsairking": "data:image/webp;ba
 /* ==== data.js — 스카이 브레이커 콘텐츠 ==== */
 window.SB = window.SB || {};
 
-SB.VERSION = "1.2.0";
+SB.VERSION = "1.3.0";
 
 SB.ROOMS = [
   { id: "helm", name: "조타실", icon: "s_helm", short: "조타", desc: "동력 1당 회피 +6%" },
@@ -696,7 +702,7 @@ SB.ENEMIES = {
   e_wasp: { id: "e_wasp", name: "증기 말벌", sprite: "e_wasp", sector: 2, hull: 16, ward: 0, evade: 20, cells: { helm: 3, ward: 2, gun: 3, boiler: 2 }, weapons: [{ name: "침", dmg: 2, charge: 2, power: 1, tags: ["precise"] }], scrap: 22, beast: true, desc: "유리 날개가 요란하다. 회피가 높다." },
   e_manta: { id: "e_manta", name: "황동 가오리", sprite: "e_manta", sector: 2, hull: 30, ward: 2, evade: 6, cells: { helm: 3, ward: 3, gun: 4, boiler: 3 }, weapons: [{ name: "날개 베기", dmg: 3, charge: 2, power: 1 }], scrap: 25, beast: true, desc: "쇠 날개로 배를 긁는다. 방벽이 두껍다." },
   e_whale: { id: "e_whale", name: "구름고래", sprite: "e_whale", sector: 2, hull: 44, ward: 0, evade: 0, cells: { helm: 2, ward: 2, gun: 3, boiler: 3 }, weapons: [{ name: "고래 노래", dmg: 2, charge: 4, power: 1, tags: ["aoe"] }], scrap: 30, beast: true, boss: false, desc: "등에 섬을 이고 다니는 거대 괴수. 모든 구획이 울린다." },
-  e_automaton: { id: "e_automaton", name: "태엽 거인", sprite: "e_automaton", sector: 3, hull: 30, ward: 1, evade: 5, cells: { helm: 3, ward: 3, gun: 4, boiler: 3 }, weapons: [{ name: "태엽 포", dmg: 3, charge: 2, power: 1 }, { name: "기어 투척", dmg: 2, charge: 3, power: 2, tags: ["breach"] }], scrap: 28, desc: "심연의 자동인형. 스스로 부품을 갈아 끼운다.", repair: 1 },
+  e_automaton: { id: "e_automaton", name: "태엽 거인", sprite: "e_automaton", sector: 3, hull: 30, ward: 1, evade: 5, cells: { helm: 3, ward: 3, gun: 4, boiler: 3 }, weapons: [{ name: "태엽 포", dmg: 3, charge: 2, power: 1 }, { name: "이온 방출기", dmg: 1, charge: 3, power: 2, tags: ["ion", "pierce"] }], scrap: 28, desc: "심연의 자동인형. 스스로 부품을 갈아 끼운다.", repair: 1 },
   e_dread: { id: "e_dread", name: "심연 드레드노트", sprite: "e_dread", sector: 3, hull: 48, ward: 2, evade: 4, cells: { helm: 3, ward: 4, gun: 5, boiler: 3 }, weapons: [{ name: "주포", dmg: 4, charge: 3, power: 1, tags: ["hull"] }, { name: "부포", dmg: 2, charge: 2, power: 2 }], scrap: 34, desc: "황동 심연을 지키는 철갑. 두 문의 포가 쉬지 않는다." },
   e_corsair: { id: "e_corsair", name: "해적 기함", sprite: "e_corsair", sector: 3, hull: 42, ward: 2, evade: 10, cells: { helm: 4, ward: 3, gun: 4, boiler: 3 }, weapons: [{ name: "현측 일제사격", dmg: 2, charge: 2, power: 1, shots: 2 }, { name: "화약통", dmg: 3, charge: 4, power: 2, tags: ["fire", "breach"] }], scrap: 36, elite: true, desc: "바다 대신 하늘을 고른 해적의 기함." },
   e_zeppelin: { id: "e_zeppelin", name: "거대 비행선", sprite: "e_zeppelin", sector: 3, hull: 46, ward: 3, evade: 2, cells: { helm: 3, ward: 4, gun: 5, boiler: 4 }, weapons: [{ name: "폭격", dmg: 3, charge: 3, power: 1, tags: ["aoe"] }, { name: "기관포", dmg: 1, charge: 1, power: 2, shots: 2 }], scrap: 38, elite: true, desc: "하늘을 채우는 거대한 그림자. 방벽이 두껍다." },
@@ -719,7 +725,7 @@ SB.BOSSES = {
   b_tempest: {
     id: "b_tempest", name: "폭풍 기사", sprite: "b_tempest", hull: 52, ward: 2, evade: 6,
     cells: { helm: 4, ward: 4, gun: 5, boiler: 4 }, scrap: 62, boss: true,
-    weapons: [{ name: "뇌창", dmg: 3, charge: 2, power: 1, tags: ["pierce"] }, { name: "폭풍 연타", dmg: 1, charge: 1, power: 2, shots: 3 }],
+    weapons: [{ name: "뇌창", dmg: 3, charge: 2, power: 1, tags: ["pierce", "ion"] }, { name: "폭풍 연타", dmg: 1, charge: 1, power: 2, shots: 3 }],
     enrage: { at: 0.5, desc: "격노 — 폭풍 연타 4연발" },
     desc: "천둥 협곡의 주인. 투구 모양의 철장이 번쩍인다.",
     taunt: "천둥은 나를 위해 울린다.",
@@ -1111,7 +1117,7 @@ SB.TIPS = [
       hull: ship.hull,
       scrap: Math.max(0, 45 - (asc || 0) * 4),
       caps: Object.assign({}, ship.caps),
-      systems: { helm: { dmg: 0 }, ward: { dmg: 0 }, gun: { dmg: 0 }, boiler: { dmg: 0 }, workshop: { dmg: 0 } },
+      systems: { helm: { dmg: 0, ion: 0 }, ward: { dmg: 0, ion: 0 }, gun: { dmg: 0, ion: 0 }, boiler: { dmg: 0, ion: 0 }, workshop: { dmg: 0, ion: 0 } },
       power: Object.assign({}, ship.power),
       slots: ship.slots,
       weapons: [],
@@ -1273,7 +1279,8 @@ SB.TIPS = [
 
   /* ---------------- 계산 ---------------- */
   SB.effCap = function (run, sys) {
-    return Math.max(0, run.caps[sys] - (run.systems[sys] ? run.systems[sys].dmg : 0));
+    const s = run.systems[sys] || { dmg: 0, ion: 0 };
+    return Math.max(0, run.caps[sys] - (s.dmg || 0) - ((s.ion || 0) > 0 ? 1 : 0));
   };
   SB.usedPower = function (run) {
     return SB.ROOMS.reduce((s, r) => s + (run.power[r.id] || 0), 0);
@@ -1601,7 +1608,7 @@ SB.TIPS = [
         });
         if (worst) {
           E.cells[worst.id] = Math.min(E.maxCells[worst.id], (E.cells[worst.id] || 0) + 1 + (E.repair ? 1 : 0));
-          b.log.push({ t: "enemy", msg: `${E.name}이(가) ${SB.ROOM[worst.id].name}을(를) 수리했다` });
+          b.log.push({ t: "enemy", msg: `${E.name} — ${SB.ROOM[worst.id].name} 수리` });
         }
       }
       const eWardMax = E.cells.ward || 0;
@@ -1612,7 +1619,7 @@ SB.TIPS = [
         b.log.push({ t: "enemy", msg: `${E.def.enrage.desc}` });
         if (E.boss) {
           E.weapons.push({ name: "분노의 일격", dmg: 3, charge: 0, need: 3, power: 2, tags: ["pierce", "aoe"], shots: 1, target: null });
-          b.log.push({ t: "enemy", msg: `${E.name}이(가) 분노의 일격을 준비한다` });
+          b.log.push({ t: "enemy", msg: `${E.name} — 분노의 일격 준비` });
         }
       }
     }
@@ -1629,13 +1636,13 @@ SB.TIPS = [
         if (b.fires[room].i <= 0) {
           delete b.fires[room];
           run.stats.fireFought++;
-          b.log.push({ t: "crew", msg: `${c.name}이(가) ${SB.ROOM[room].name}의 불을 껐다` });
+          b.log.push({ t: "crew", msg: `${c.name} — ${SB.ROOM[room].name} 소화` });
         }
       } else if (b.breaches[room]) {
         b.breaches[room].prog += (eng ? 2 : 1) + (c.cls === "medic" ? 1 : 0) + (SB.modValue(run, "breachFix") || 0);
         if (b.breaches[room].prog >= 2) {
           delete b.breaches[room];
-          b.log.push({ t: "crew", msg: `${c.name}이(가) 파공을 메웠다` });
+          b.log.push({ t: "crew", msg: `${c.name} — 파공 봉합` });
         }
       } else if (run.systems[room].dmg > 0) {
         const amount = (eng ? 2 : 1) + (SB.modValue(run, "repair") || 0);
@@ -1645,7 +1652,7 @@ SB.TIPS = [
           run.power[room] = SB.effCap(run, room);
           if (room === "gun") SB.reconcileGun(run);
         }
-        b.log.push({ t: "crew", msg: `${c.name}이(가) ${SB.ROOM[room].name}을(를) 수리했다` });
+        b.log.push({ t: "crew", msg: `${c.name} — ${SB.ROOM[room].name} 수리` });
       }
       if (c.cls === "medic") {
         b.crew.forEach((o) => {
@@ -1667,6 +1674,15 @@ SB.TIPS = [
       if (b.tick % rate === 0) b.ward = Math.min(wmax, b.ward + 1);
     }
     b.ward = Math.min(b.ward, wmax + 1);
+
+    // 이온화 회복
+    SB.ROOMS.forEach((r) => {
+      const st = run.systems[r.id];
+      if (st.ion > 0) {
+        st.ion--;
+        if (st.ion === 0) b.log.push({ t: "sys", msg: `${r.name}의 이온화가 풀렸다` });
+      }
+    });
 
     // 9. 상태 정리
     b.turnShield = 0;
@@ -1827,6 +1843,17 @@ SB.TIPS = [
         if (r.id === "gun") SB.reconcileGun(run);
       }
     });
+    if (w.tags.includes("ion")) {
+      run.systems[room].ion = 3;
+      b.log.push({ t: "enemy", msg: `${SB.ROOM[room].name} 이온화` });
+      b.fx.push({ from: "enemy", kind: "block", room });
+      SB.ROOMS.forEach((r) => {
+        if (run.power[r.id] > SB.effCap(run, r.id)) {
+          run.power[r.id] = SB.effCap(run, r.id);
+          if (r.id === "gun") SB.reconcileGun(run);
+        }
+      });
+    }
     if (w.tags.includes("fire") && !b.fires[room]) {
       b.fires[room] = { i: 2 };
       b.log.push({ t: "enemy", msg: `${SB.ROOM[room].name}에 불이 붙었다` });
@@ -2265,14 +2292,14 @@ SB.TIPS = [
       <div class="ship-list">
         ${SB.SHIPS.map((s) => {
           const locked = s.unlock && !UI.meta.unlocked.includes(s.id) && !UI.meta.ach.includes(s.unlock);
-          return `<div class="ship-card panel ${UI.shipPick === s.id ? "sel" : ""}" data-act="pickship:${s.id}">
+          const lockName = (SB.ACH.find((a) => a.id === s.unlock) || {}).name || "";
+          return `<div class="ship-card panel ${UI.shipPick === s.id ? "sel" : ""} ${locked ? "locked" : ""}" data-act="pickship:${s.id}">
             <img class="ship-thumb" src="${SB.img(s.sprite)}" alt="">
             <div class="ship-meta">
-              <div><span class="nm">${s.name}</span><span class="tg">${s.tag}</span></div>
-              <div class="ds">${s.desc}</div>
+              <div><span class="nm">${s.name}</span><span class="tg">${s.tag}</span>${locked ? '<span class="locktag">잠김</span>' : ""}</div>
+              <div class="ds">${locked ? `업적 「${lockName}」을 달성하면 해금됩니다.` : s.desc}</div>
               <div class="ship-stats"><span>선체 <b>${s.hull}</b></span><span>동력 <b>${s.reactor}</b></span><span>무기 <b>${s.slots}</b></span><span>선원 <b>${s.crew.length}</b></span></div>
             </div>
-            ${locked ? '<div class="locked-veil">업적 「' + (SB.ACH.find((a) => a.id === s.unlock) || {}).name + "」로 해금</div>" : ""}
           </div>`;
         }).join("")}
       </div>
@@ -2416,7 +2443,7 @@ SB.TIPS = [
     const teleRows = tele.slice(0, 2).map((t) => `
       <div class="tele-row"><span class="soon">${t.left === 0 ? "이번 박자" : t.left + "박자 후"}</span>
         <b>${SB.ROOM[t.room].name}</b><span>피해 ${t.dmg}${t.shots > 1 ? "×" + t.shots : ""}</span>
-        ${t.tags.length ? `<span class="tags">${t.tags.map((x) => ({ pierce: "관통", fire: "화재", breach: "파공", precise: "정밀", aoe: "광역", hull: "선체" }[x] || x)).join("·")}</span>` : ""}
+        ${t.tags.length ? `<span class="tags">${t.tags.map((x) => ({ pierce: "관통", fire: "화재", breach: "파공", precise: "정밀", aoe: "광역", hull: "선체", ion: "이온" }[x] || x)).join("·")}</span>` : ""}
       </div>`).join("");
 
     const rooms = SB.ROOMS.map((r) => {
@@ -2426,11 +2453,11 @@ SB.TIPS = [
       const crew = b.crew.filter((c) => c.hp > 0 && c.room === r.id);
       const danger = tele.some((t) => t.room === r.id && t.left <= 1 && t.left >= 0);
       return `<div class="room ${UI.selRoom === r.id ? "sel" : ""} ${danger ? "danger" : ""}" data-act="room:${r.id}">
-        ${danger ? '<span class="badge">⚠</span>' : ""}
+        ${danger ? '<span class="badge">!</span>' : ""}${run.systems[r.id].ion ? '<span class="badge" style="left:auto;right:1px;color:#79d6ff">이온</span>' : ""}
         ${dmg ? '<div class="dmgmask"></div>' : ""}
         <img class="ricon" src="${SB.img(r.icon)}" alt="">
         <span class="rnm">${r.short}</span>
-        <span class="cells">${pipRow(p, Math.max(run.caps[r.id], p), run.caps[r.id] - dmg)}</span>
+        <span class="cells">${pipRow(p, Math.max(run.caps[r.id], p), run.caps[r.id] - dmg)}${run.systems[r.id].ion ? '<i class="pip ion"></i>' : ""}</span>
         <div class="crewrow">${crew.slice(0, 3).map((c) => `<img src="${SB.img(SB.CREW_CLASSES[c.cls].icon)}" alt="">`).join("")}</div>
       </div>`;
     }).join("");
@@ -2441,6 +2468,7 @@ SB.TIPS = [
     else if (UI.selRoom === "ward") detail = `방벽 <b>${b.ward}</b> / 최대 ${run.power.ward}층 · 매 박자 1층 재생`;
     else if (UI.selRoom === "gun") detail = `무기 동력 <b>${SB.weaponPowerNeed(run)}</b> / ${run.power.gun} · 남은 동력 ${SB.freePower(run)}`;
     else if (UI.selRoom === "boiler") detail = `증기 <b>${b.steam}</b>/${b.steamMax} · 매 박자 +${run.power.boiler}`;
+    if (run.systems[UI.selRoom].ion) detail += ` · <span style="color:#79d6ff">이온화 ${run.systems[UI.selRoom].ion}박자</span>`;
     else detail = `자동 수리 <b>${run.power.workshop}</b>칸/박자`;
     const roomCrew = b.crew.filter((c) => c.hp > 0 && c.room === UI.selRoom);
     const crewCount = roomCrew.length;
@@ -2596,6 +2624,18 @@ SB.TIPS = [
     render();
     checkBattleEnd();
     UI.busy = false;
+    if (b.phase === "plan") checkBattleWarnings(b);
+  }
+
+  function checkBattleWarnings(b) {
+    const run = UI.run;
+    if (!b._warnGun && SB.effCap(run, "gun") === 0 && !b._warnGunShown) {
+      b._warnGunShown = true;
+      toast("포대가 파손되었습니다 — 선원을 포대로 보내 수리하세요", 2600);
+    } else if (!b._warnLoad && b.tick > 0 && b.weapons.every((w, i) => !run.weapons[i].powered) && !b._warnLoadShown) {
+      b._warnLoadShown = true;
+      toast("장전된 무기가 없습니다 — 무기 행의 장전을 켜세요", 2400);
+    }
   }
 
   function checkBattleEnd() {
@@ -2694,7 +2734,7 @@ SB.TIPS = [
           <span class="cr" style="color:#b48ae0">유물</span></button>`).join("")
       : r.weapons.map((w, i) => `<button class="card" data-act="pickweapon:${i}">
           <img src="${SB.img(w.icon)}" alt="">
-          <div class="grow"><div class="cn">${w.name}</div><div class="cd">${w.desc}<br>동력 ${w.power} · 충전 ${w.charge} · 피해 ${w.dmg}${w.shots > 1 ? "×" + w.shots : ""}${w.tags.length ? " · " + w.tags.map((t) => ({ pierce: "방벽무시", precise: "회피무시", fire: "화재", breach: "파공", hull: "선체", aoe: "광역", sbreak: "방벽분쇄", repair: "수리", buff: "회피" }[t] || t)).join("·") : ""}</div></div>
+          <div class="grow"><div class="cn">${w.name}</div><div class="cd">${w.desc}<br>동력 ${w.power} · 충전 ${w.charge} · 피해 ${w.dmg}${w.shots > 1 ? "×" + w.shots : ""}${w.tags.length ? " · " + w.tags.map((t) => ({ pierce: "방벽무시", precise: "회피무시", fire: "화재", breach: "파공", hull: "선체", aoe: "광역", sbreak: "방벽분쇄", repair: "수리", buff: "회피", wardAdd: "방벽", drone: "드론" }[t] || t)).join("·") : ""}</div></div>
           <span class="cr" style="color:${SB.RARITY_COLOR[w.rarity]}">${SB.RARITY_NAME[w.rarity]}</span></button>`).join("");
     return `<div class="sheet">
       <div class="sheet-head"><div class="grow"><div class="ttl">${r.title}</div><div class="sub">잔해 +${r.scrap} · 남은 잔해 ${run.scrap}</div></div></div>
@@ -3133,7 +3173,7 @@ SB.TIPS = [
           },
         }));
         actions.push({ label: "취소", ghost: true });
-        modal("무기고가 가득 찼습니다", `<b>${w.name}</b>을(를) 장착하려면 기존 무기 하나를 버려야 합니다.`, actions);
+        modal("무기고가 가득 찼습니다", `<b>${w.name}</b> 장착 — 기존 무기 하나를 버려야 합니다.`, actions);
         return;
       }
       SB.addWeapon(UI.run, w.id); sfx("coin"); toast(w.name + " 장착");

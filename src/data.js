@@ -1,7 +1,7 @@
 /* ==== data.js — 스카이 브레이커 콘텐츠 ==== */
 window.SB = window.SB || {};
 
-SB.VERSION = "1.2.0";
+SB.VERSION = "1.3.0";
 
 SB.ROOMS = [
   { id: "helm", name: "조타실", icon: "s_helm", short: "조타", desc: "동력 1당 회피 +6%" },
@@ -152,7 +152,7 @@ SB.ENEMIES = {
   e_wasp: { id: "e_wasp", name: "증기 말벌", sprite: "e_wasp", sector: 2, hull: 16, ward: 0, evade: 20, cells: { helm: 3, ward: 2, gun: 3, boiler: 2 }, weapons: [{ name: "침", dmg: 2, charge: 2, power: 1, tags: ["precise"] }], scrap: 22, beast: true, desc: "유리 날개가 요란하다. 회피가 높다." },
   e_manta: { id: "e_manta", name: "황동 가오리", sprite: "e_manta", sector: 2, hull: 30, ward: 2, evade: 6, cells: { helm: 3, ward: 3, gun: 4, boiler: 3 }, weapons: [{ name: "날개 베기", dmg: 3, charge: 2, power: 1 }], scrap: 25, beast: true, desc: "쇠 날개로 배를 긁는다. 방벽이 두껍다." },
   e_whale: { id: "e_whale", name: "구름고래", sprite: "e_whale", sector: 2, hull: 44, ward: 0, evade: 0, cells: { helm: 2, ward: 2, gun: 3, boiler: 3 }, weapons: [{ name: "고래 노래", dmg: 2, charge: 4, power: 1, tags: ["aoe"] }], scrap: 30, beast: true, boss: false, desc: "등에 섬을 이고 다니는 거대 괴수. 모든 구획이 울린다." },
-  e_automaton: { id: "e_automaton", name: "태엽 거인", sprite: "e_automaton", sector: 3, hull: 30, ward: 1, evade: 5, cells: { helm: 3, ward: 3, gun: 4, boiler: 3 }, weapons: [{ name: "태엽 포", dmg: 3, charge: 2, power: 1 }, { name: "기어 투척", dmg: 2, charge: 3, power: 2, tags: ["breach"] }], scrap: 28, desc: "심연의 자동인형. 스스로 부품을 갈아 끼운다.", repair: 1 },
+  e_automaton: { id: "e_automaton", name: "태엽 거인", sprite: "e_automaton", sector: 3, hull: 30, ward: 1, evade: 5, cells: { helm: 3, ward: 3, gun: 4, boiler: 3 }, weapons: [{ name: "태엽 포", dmg: 3, charge: 2, power: 1 }, { name: "이온 방출기", dmg: 1, charge: 3, power: 2, tags: ["ion", "pierce"] }], scrap: 28, desc: "심연의 자동인형. 스스로 부품을 갈아 끼운다.", repair: 1 },
   e_dread: { id: "e_dread", name: "심연 드레드노트", sprite: "e_dread", sector: 3, hull: 48, ward: 2, evade: 4, cells: { helm: 3, ward: 4, gun: 5, boiler: 3 }, weapons: [{ name: "주포", dmg: 4, charge: 3, power: 1, tags: ["hull"] }, { name: "부포", dmg: 2, charge: 2, power: 2 }], scrap: 34, desc: "황동 심연을 지키는 철갑. 두 문의 포가 쉬지 않는다." },
   e_corsair: { id: "e_corsair", name: "해적 기함", sprite: "e_corsair", sector: 3, hull: 42, ward: 2, evade: 10, cells: { helm: 4, ward: 3, gun: 4, boiler: 3 }, weapons: [{ name: "현측 일제사격", dmg: 2, charge: 2, power: 1, shots: 2 }, { name: "화약통", dmg: 3, charge: 4, power: 2, tags: ["fire", "breach"] }], scrap: 36, elite: true, desc: "바다 대신 하늘을 고른 해적의 기함." },
   e_zeppelin: { id: "e_zeppelin", name: "거대 비행선", sprite: "e_zeppelin", sector: 3, hull: 46, ward: 3, evade: 2, cells: { helm: 3, ward: 4, gun: 5, boiler: 4 }, weapons: [{ name: "폭격", dmg: 3, charge: 3, power: 1, tags: ["aoe"] }, { name: "기관포", dmg: 1, charge: 1, power: 2, shots: 2 }], scrap: 38, elite: true, desc: "하늘을 채우는 거대한 그림자. 방벽이 두껍다." },
@@ -175,7 +175,7 @@ SB.BOSSES = {
   b_tempest: {
     id: "b_tempest", name: "폭풍 기사", sprite: "b_tempest", hull: 52, ward: 2, evade: 6,
     cells: { helm: 4, ward: 4, gun: 5, boiler: 4 }, scrap: 62, boss: true,
-    weapons: [{ name: "뇌창", dmg: 3, charge: 2, power: 1, tags: ["pierce"] }, { name: "폭풍 연타", dmg: 1, charge: 1, power: 2, shots: 3 }],
+    weapons: [{ name: "뇌창", dmg: 3, charge: 2, power: 1, tags: ["pierce", "ion"] }, { name: "폭풍 연타", dmg: 1, charge: 1, power: 2, shots: 3 }],
     enrage: { at: 0.5, desc: "격노 — 폭풍 연타 4연발" },
     desc: "천둥 협곡의 주인. 투구 모양의 철장이 번쩍인다.",
     taunt: "천둥은 나를 위해 울린다.",

@@ -136,14 +136,14 @@
       <div class="ship-list">
         ${SB.SHIPS.map((s) => {
           const locked = s.unlock && !UI.meta.unlocked.includes(s.id) && !UI.meta.ach.includes(s.unlock);
-          return `<div class="ship-card panel ${UI.shipPick === s.id ? "sel" : ""}" data-act="pickship:${s.id}">
+          const lockName = (SB.ACH.find((a) => a.id === s.unlock) || {}).name || "";
+          return `<div class="ship-card panel ${UI.shipPick === s.id ? "sel" : ""} ${locked ? "locked" : ""}" data-act="pickship:${s.id}">
             <img class="ship-thumb" src="${SB.img(s.sprite)}" alt="">
             <div class="ship-meta">
-              <div><span class="nm">${s.name}</span><span class="tg">${s.tag}</span></div>
-              <div class="ds">${s.desc}</div>
+              <div><span class="nm">${s.name}</span><span class="tg">${s.tag}</span>${locked ? '<span class="locktag">잠김</span>' : ""}</div>
+              <div class="ds">${locked ? `업적 「${lockName}」을 달성하면 해금됩니다.` : s.desc}</div>
               <div class="ship-stats"><span>선체 <b>${s.hull}</b></span><span>동력 <b>${s.reactor}</b></span><span>무기 <b>${s.slots}</b></span><span>선원 <b>${s.crew.length}</b></span></div>
             </div>
-            ${locked ? '<div class="locked-veil">업적 「' + (SB.ACH.find((a) => a.id === s.unlock) || {}).name + "」로 해금</div>" : ""}
           </div>`;
         }).join("")}
       </div>
@@ -287,7 +287,7 @@
     const teleRows = tele.slice(0, 2).map((t) => `
       <div class="tele-row"><span class="soon">${t.left === 0 ? "이번 박자" : t.left + "박자 후"}</span>
         <b>${SB.ROOM[t.room].name}</b><span>피해 ${t.dmg}${t.shots > 1 ? "×" + t.shots : ""}</span>
-        ${t.tags.length ? `<span class="tags">${t.tags.map((x) => ({ pierce: "관통", fire: "화재", breach: "파공", precise: "정밀", aoe: "광역", hull: "선체" }[x] || x)).join("·")}</span>` : ""}
+        ${t.tags.length ? `<span class="tags">${t.tags.map((x) => ({ pierce: "관통", fire: "화재", breach: "파공", precise: "정밀", aoe: "광역", hull: "선체", ion: "이온" }[x] || x)).join("·")}</span>` : ""}
       </div>`).join("");
 
     const rooms = SB.ROOMS.map((r) => {
@@ -297,11 +297,11 @@
       const crew = b.crew.filter((c) => c.hp > 0 && c.room === r.id);
       const danger = tele.some((t) => t.room === r.id && t.left <= 1 && t.left >= 0);
       return `<div class="room ${UI.selRoom === r.id ? "sel" : ""} ${danger ? "danger" : ""}" data-act="room:${r.id}">
-        ${danger ? '<span class="badge">⚠</span>' : ""}
+        ${danger ? '<span class="badge">!</span>' : ""}${run.systems[r.id].ion ? '<span class="badge" style="left:auto;right:1px;color:#79d6ff">이온</span>' : ""}
         ${dmg ? '<div class="dmgmask"></div>' : ""}
         <img class="ricon" src="${SB.img(r.icon)}" alt="">
         <span class="rnm">${r.short}</span>
-        <span class="cells">${pipRow(p, Math.max(run.caps[r.id], p), run.caps[r.id] - dmg)}</span>
+        <span class="cells">${pipRow(p, Math.max(run.caps[r.id], p), run.caps[r.id] - dmg)}${run.systems[r.id].ion ? '<i class="pip ion"></i>' : ""}</span>
         <div class="crewrow">${crew.slice(0, 3).map((c) => `<img src="${SB.img(SB.CREW_CLASSES[c.cls].icon)}" alt="">`).join("")}</div>
       </div>`;
     }).join("");
@@ -312,6 +312,7 @@
     else if (UI.selRoom === "ward") detail = `방벽 <b>${b.ward}</b> / 최대 ${run.power.ward}층 · 매 박자 1층 재생`;
     else if (UI.selRoom === "gun") detail = `무기 동력 <b>${SB.weaponPowerNeed(run)}</b> / ${run.power.gun} · 남은 동력 ${SB.freePower(run)}`;
     else if (UI.selRoom === "boiler") detail = `증기 <b>${b.steam}</b>/${b.steamMax} · 매 박자 +${run.power.boiler}`;
+    if (run.systems[UI.selRoom].ion) detail += ` · <span style="color:#79d6ff">이온화 ${run.systems[UI.selRoom].ion}박자</span>`;
     else detail = `자동 수리 <b>${run.power.workshop}</b>칸/박자`;
     const roomCrew = b.crew.filter((c) => c.hp > 0 && c.room === UI.selRoom);
     const crewCount = roomCrew.length;
@@ -467,6 +468,18 @@
     render();
     checkBattleEnd();
     UI.busy = false;
+    if (b.phase === "plan") checkBattleWarnings(b);
+  }
+
+  function checkBattleWarnings(b) {
+    const run = UI.run;
+    if (!b._warnGun && SB.effCap(run, "gun") === 0 && !b._warnGunShown) {
+      b._warnGunShown = true;
+      toast("포대가 파손되었습니다 — 선원을 포대로 보내 수리하세요", 2600);
+    } else if (!b._warnLoad && b.tick > 0 && b.weapons.every((w, i) => !run.weapons[i].powered) && !b._warnLoadShown) {
+      b._warnLoadShown = true;
+      toast("장전된 무기가 없습니다 — 무기 행의 장전을 켜세요", 2400);
+    }
   }
 
   function checkBattleEnd() {
@@ -565,7 +578,7 @@
           <span class="cr" style="color:#b48ae0">유물</span></button>`).join("")
       : r.weapons.map((w, i) => `<button class="card" data-act="pickweapon:${i}">
           <img src="${SB.img(w.icon)}" alt="">
-          <div class="grow"><div class="cn">${w.name}</div><div class="cd">${w.desc}<br>동력 ${w.power} · 충전 ${w.charge} · 피해 ${w.dmg}${w.shots > 1 ? "×" + w.shots : ""}${w.tags.length ? " · " + w.tags.map((t) => ({ pierce: "방벽무시", precise: "회피무시", fire: "화재", breach: "파공", hull: "선체", aoe: "광역", sbreak: "방벽분쇄", repair: "수리", buff: "회피" }[t] || t)).join("·") : ""}</div></div>
+          <div class="grow"><div class="cn">${w.name}</div><div class="cd">${w.desc}<br>동력 ${w.power} · 충전 ${w.charge} · 피해 ${w.dmg}${w.shots > 1 ? "×" + w.shots : ""}${w.tags.length ? " · " + w.tags.map((t) => ({ pierce: "방벽무시", precise: "회피무시", fire: "화재", breach: "파공", hull: "선체", aoe: "광역", sbreak: "방벽분쇄", repair: "수리", buff: "회피", wardAdd: "방벽", drone: "드론" }[t] || t)).join("·") : ""}</div></div>
           <span class="cr" style="color:${SB.RARITY_COLOR[w.rarity]}">${SB.RARITY_NAME[w.rarity]}</span></button>`).join("");
     return `<div class="sheet">
       <div class="sheet-head"><div class="grow"><div class="ttl">${r.title}</div><div class="sub">잔해 +${r.scrap} · 남은 잔해 ${run.scrap}</div></div></div>
@@ -1004,7 +1017,7 @@
           },
         }));
         actions.push({ label: "취소", ghost: true });
-        modal("무기고가 가득 찼습니다", `<b>${w.name}</b>을(를) 장착하려면 기존 무기 하나를 버려야 합니다.`, actions);
+        modal("무기고가 가득 찼습니다", `<b>${w.name}</b> 장착 — 기존 무기 하나를 버려야 합니다.`, actions);
         return;
       }
       SB.addWeapon(UI.run, w.id); sfx("coin"); toast(w.name + " 장착");
