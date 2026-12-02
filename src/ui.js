@@ -690,7 +690,7 @@
           <span class="cr" style="color:#b48ae0">유물</span></button>`).join("")
       : r.weapons.map((w, i) => `<button class="card" data-act="pickweapon:${i}">
           <img src="${SB.img(w.icon)}" alt="">
-          <div class="grow"><div class="cn">${w.name}</div><div class="cd">${w.desc}<br>동력 ${w.power} · 충전 ${w.charge} · 피해 ${w.dmg}${w.shots > 1 ? "×" + w.shots : ""}${w.tags.length ? " · " + w.tags.map((t) => ({ pierce: "방벽무시", precise: "회피무시", fire: "화재", breach: "파공", hull: "선체", aoe: "광역", sbreak: "방벽분쇄", repair: "수리", buff: "회피", wardAdd: "방벽", drone: "드론" }[t] || t)).join("·") : ""}</div></div>
+          <div class="grow"><div class="cn">${w.name}</div><div class="cd">${w.desc}<br>동력 ${w.power} · 충전 ${w.charge} · 피해 ${w.dmg}${w.shots > 1 ? "×" + w.shots : ""}${w.tags.length ? " · " + w.tags.map((t) => ({ pierce: "방벽무시", precise: "회피무시", fire: "화재", breach: "파공", hull: "선체", aoe: "광역", sbreak: "방벽분쇄", repair: "수리", buff: "회피", wardAdd: "방벽", drone: "드론", ion: "이온", spread: "산포", loot: "인양" }[t] || t)).join("·") : ""}</div></div>
           <span class="cr" style="color:${SB.RARITY_COLOR[w.rarity]}">${SB.RARITY_NAME[w.rarity]}</span></button>`).join("");
     return `<div class="sheet">
       <div class="sheet-head"><div class="grow"><div class="ttl">${r.title}</div><div class="sub">잔해 +${r.scrap} · 남은 잔해 ${run.scrap}</div></div></div>
@@ -847,7 +847,7 @@
       return `<div class="shop-item panel ${sold ? "muted" : ""}">
         <img src="${SB.img(d.icon)}" alt="">
         <div class="grow"><div class="si-name">${d.name} <span class="tiny" style="color:${SB.RARITY_COLOR[d.rarity]}">${SB.RARITY_NAME[d.rarity]}</span></div><div class="si-desc">${d.desc}<br>동력 ${d.power} · 충전 ${d.charge} · 피해 ${d.dmg}${d.shots > 1 ? "×" + d.shots : ""}</div></div>
-        ${sold ? '<span class="tiny muted">판매됨</span>' : `<button class="btn small ${run.scrap < price || full ? "ghost" : ""}" data-act="buyw:${i}" ${run.scrap < price || full ? "disabled" : ""}>${full ? "가득참" : price + " 잔해"}</button>`}
+        ${sold ? '<span class="tiny muted">판매됨</span>' : `<button class="btn small ${run.scrap < price ? "ghost" : ""}" data-act="buyw:${i}" ${run.scrap < price ? "disabled" : ""}>${full ? "교체 " + price : price + " 잔해"}</button>`}
       </div>`;
     }).join("");
     const rel = SB.RELICS[shop.relic];
@@ -1178,11 +1178,26 @@
     buyw: (a) => {
       const node = UI.shopNode, i = Number(a);
       const id = node.shop.weapons[i];
-      const price = SB.priceOf(UI.run, SB.WEAPONS[id].price);
-      if (UI.run.weapons.length >= UI.run.slots) { toast("무기고가 가득입니다"); return; }
+      const def = SB.WEAPONS[id];
+      const price = SB.priceOf(UI.run, def.price);
+      if (UI.run.scrap < price) { toast("잔해가 부족합니다"); return; }
+      if (UI.run.weapons.length >= UI.run.slots) {
+        const actions = UI.run.weapons.map((ow, j) => ({
+          label: SB.WEAPONS[ow.id].name, ghost: true,
+          fn: () => {
+            if (!SB.pay(UI.run, price)) { toast("잔해가 부족합니다"); return; }
+            UI.run.weapons.splice(j, 1);
+            SB.addWeapon(UI.run, id); node.shop.sold["w" + i] = true;
+            sfx("coin"); toast(def.name + " 교체 구매"); render();
+          },
+        }));
+        actions.push({ label: "취소", ghost: true });
+        modal("무기고 교체", `<b>${def.name}</b> — 버릴 무기를 고르세요. <span class="muted">(${price} 잔해)</span>`, actions);
+        return;
+      }
       if (!SB.pay(UI.run, price)) { toast("잔해가 부족합니다"); return; }
       SB.addWeapon(UI.run, id); node.shop.sold["w" + i] = true;
-      sfx("coin"); toast(SB.WEAPONS[id].name + " 구매"); render();
+      sfx("coin"); toast(def.name + " 구매"); render();
     },
     buyr: () => {
       const node = UI.shopNode;
