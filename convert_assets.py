@@ -89,6 +89,7 @@ ICONS = ["s_helm", "s_ward", "s_gun", "s_boiler", "s_workshop", "s_hull",
          "r_hammer", "r_rope",
          "n_battle", "n_elite", "n_event", "n_shop", "n_repair", "n_boss", "ui_emblem",
          "r_lens", "r_flame", "r_skull", "r_wheel", "r_scale", "r_key", "r_book", "r_star",
+         "r_cannonball", "r_furnace", "r_horn", "r_ram", "r_teapot", "r_hook", "r_patch", "r_jammer",
          "d_scout", "d_bomber", "d_ward", "w_flare"]
 SCENES = ["bg_title", "bg_map", "bg_s1", "bg_s2", "bg_s3", "bg_boss", "bg_ending", "bg_shop"]
 EVENTS = None  # auto: ev_*

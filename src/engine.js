@@ -113,7 +113,9 @@
   SB.applyPerk = function (run, p) {
     if (p === "evasion8") run.perkEvasion = 8;
     if (p === "armor") run.perkArmor = 1;
-    if (p === "swan") run.perkSwan = true;
+    if (p === "swan") { run.perkSwan = true; run.perkEvasion = (run.perkEvasion || 0) + 5; }
+    if (p === "steady") run.perkSteam = 2;
+    if (p === "gunnery") run.perkGunDmg = 1;
   };
 
   SB.genSector = function (run, sectorIndex) {
@@ -206,6 +208,17 @@
       run.won = true;
       return false;
     }
+    // 구역 진입 정비: 새 하늘로 넘어가며 선체를 추스르고 구획을 한 칸씩 고친다
+    const heal = Math.min(5, run.hullMax - run.hull);
+    run.hull += heal;
+    SB.ROOMS.forEach((r) => { run.systems[r.id].dmg = Math.max(0, run.systems[r.id].dmg - 1); });
+    SB.ROOMS.forEach((r) => {
+      if (run.power[r.id] > SB.effCap(run, r.id)) {
+        run.power[r.id] = SB.effCap(run, r.id);
+        if (r.id === "gun") SB.reconcileGun(run);
+      }
+    });
+    run.refitHeal = heal;
     run.map = SB.genSector(run, run.sectorIndex);
     run.node = null;
     run.col = -1;
@@ -308,7 +321,7 @@
       hullMax,
       cells: enemyCells,
       maxCells: Object.assign({}, enemyCells),
-      ward: (def.ward || 0) + (opts.weak ? -1 : 0),
+      ward: (def.ward || 0) + (opts.weak ? -1 : 0) - (SB.modValue(run, "enemyWardStart") || 0),
       fire: {},
       breach: {},
       evade: (def.evade || 0) + (run.enemyEvadeBonus || 0),
@@ -332,7 +345,7 @@
       hull: run.hull,
       hullMax: run.hullMax,
       power: run.power,
-      steam: (SB.modValue(run, "steamStart") || 0) + (run.steamCarry || 0),
+      steam: (SB.modValue(run, "steamStart") || 0) + (run.steamCarry || 0) + (run.perkSteam || 0),
       steamMax: 8,
       ward: (run.power.ward || 0) > 0 ? 1 + (SB.modValue(run, "wardStart") || 0) : 0,
       dodgeBuff: 0,
@@ -370,7 +383,7 @@
 
   SB.chargeTicks = function (run, weaponId) {
     const w = SB.WEAPONS[weaponId];
-    const mod = (SB.modValue(run, "charge") || 0) + (run.chargePenalty || 0);
+    const mod = (SB.modValue(run, "charge") || 0) + (run.chargePenalty || 0) + (run.shipCharge || 0);
     return Math.max(1, w.charge + mod);
   };
 
@@ -405,7 +418,7 @@
     const list = [];
     b.enemy.weapons.forEach((w) => {
       if (!SB.enemyWeaponPowered(b, w)) return;
-      const need = Math.max(1, w.need - (b.enemy.enraged ? 1 : 0));
+      const need = Math.max(1, w.need - (b.enemy.enraged ? 1 : 0) + (SB.modValue(b.run, "enemySlow") || 0));
       const left = Math.max(0, need - w.charge);
       list.push({
         name: w.name,
@@ -477,7 +490,7 @@
     // 1. 증기 생산
     const boilerP = run.power.boiler || 0;
     if (boilerP > 0) {
-      b.steam = Math.min(b.steamMax, b.steam + boilerP);
+      b.steam = Math.min(b.steamMax, b.steam + boilerP + (SB.modValue(run, "boilerBonus") || 0) * boilerP);
       if (SB.modValue(run, "steamTick") && b.tick % 4 === 0) b.steam = Math.min(b.steamMax, b.steam + SB.modValue(run, "steamTick"));
     }
 
@@ -488,7 +501,7 @@
     });
     E.weapons.forEach((w) => {
       if (SB.enemyWeaponPowered(b, w)) {
-        const need = Math.max(1, w.need - (E.enraged ? 1 : 0));
+        const need = Math.max(1, w.need - (E.enraged ? 1 : 0) + (SB.modValue(run, "enemySlow") || 0));
         w.charge = Math.min(need, w.charge + 1);
       } else w.charge = 0;
     });
@@ -506,11 +519,20 @@
       }
     });
 
+    // 강화 충각: 매 박자 적 선체를 긁는다
+    const ramDmg = SB.modValue(run, "ram") || 0;
+    if (ramDmg && E.hull > 0) {
+      E.hull -= ramDmg;
+      run.stats.dmgDealt += ramDmg;
+      b.log.push({ t: "player", msg: `충각 — 적 선체 -${ramDmg}` });
+      b.fx.push({ from: "player", kind: "hit", room: "helm", dmg: ramDmg });
+    }
+
     // 4. 적 사격
     if (E.hull > 0) {
       E.weapons.forEach((w) => {
         if (!SB.enemyWeaponPowered(b, w)) { w.charge = 0; return; }
-        const need = Math.max(1, w.need - (E.enraged ? 1 : 0));
+        const need = Math.max(1, w.need - (E.enraged ? 1 : 0) + (SB.modValue(run, "enemySlow") || 0));
         if (w.charge >= need) {
           w.charge = 0;
           for (let s = 0; s < (w.shots || 1); s++) {
@@ -534,7 +556,7 @@
         if (E.breach[room].prog >= 3) delete E.breach[room];
       });
       // 적 선원도 구획을 수리한다 (보스·자동인형은 더 빠르게)
-      const repRate = E.boss ? 1 : E.repair ? 2 : 2;
+      const repRate = E.repair ? 1 : E.boss ? 1 : 2;
       if (b.tick % repRate === 0) {
         let worst = null;
         SB.ROOMS.forEach((r) => {
@@ -596,10 +618,22 @@
       }
     });
 
-    // 7. 정비실 자동 수리
-    const wp = run.power.workshop || 0;
-    if (wp > 0 && b.tick % 1 === 0) {
-      for (let i = 0; i < wp; i++) SB.repairWorst(b, 1);
+    // 7. 정비실 자동 수리 (+ 유령 백조의 정비 패시브)
+    const wp = (run.power.workshop || 0) + (run.perkSwan ? 1 : 0);
+    for (let i = 0; i < wp; i++) SB.repairWorst(b, 1);
+    // 유령 정비: 3박자마다 선체 1 회복
+    if (run.perkSwan && b.tick % 3 === 0 && b.hull > 0 && b.hull < b.hullMax) {
+      b.hull = Math.min(b.hullMax, b.hull + 1);
+      b.log.push({ t: "sys", msg: "유령 정비 — 선체 +1" });
+    }
+    // 땜질 도구: 4박자마다 선체 1 회복
+    if ((SB.modValue(run, "hullTick") || 0) > 0 && b.tick % 4 === 0 && b.hull > 0 && b.hull < b.hullMax) {
+      b.hull = Math.min(b.hullMax, b.hull + 1);
+      b.log.push({ t: "sys", msg: "땜질 — 선체 +1" });
+    }
+    // 따뜻한 주전자: 3박자마다 선원 1 회복
+    if ((SB.modValue(run, "crewRegen") || 0) > 0 && b.tick % 3 === 0) {
+      b.crew.forEach((c) => { if (c.hp > 0 && c.hp < c.maxHp) c.hp = Math.min(c.maxHp, c.hp + 1); });
     }
 
     // 8. 방벽 재생
@@ -646,6 +680,7 @@
     const run = b.run, E = b.enemy;
     const gunner = b.crew.some((c) => c.hp > 0 && c.room === "gun" && c.cls === "gunner");
     run.stats.shotsFired++;
+    if (def.drone) b.fx.push({ kind: "drone", id: def.id });
     if (def.tags.includes("repair")) {
       SB.repairWorst(b, 2);
       b.log.push({ t: "player", msg: `${def.name} — 구획 2칸 수리` });
@@ -688,7 +723,7 @@
           continue;
         }
       }
-      let dmg = def.dmg + (gunner ? 1 : 0);
+      let dmg = def.dmg + (gunner ? 1 : 0) + (run.perkGunDmg || 0) + (SB.modValue(run, "weaponDmg") || 0);
       if (def.tags.includes("precise")) dmg += SB.modValue(run, "preciseDmg") || 0;
       if (def.tags.includes("aoe")) {
         SB.ROOMS.forEach((r) => {
@@ -752,7 +787,7 @@
     }
     let dmg = w.dmg + b.ascDmg;
     if (b.crew.some((c) => c.hp > 0 && c.room === room && c.cls === "marine")) dmg -= 1;
-    if (run.perkArmor) dmg -= 0;
+    if (run.perkArmor) dmg -= 1;
     if (b.turnShield) dmg -= b.turnShield;
     const hs = SB.modValue(run, "lastStand") || 0;
     if (hs && b.hull <= b.hullMax * 0.3) dmg -= hs;

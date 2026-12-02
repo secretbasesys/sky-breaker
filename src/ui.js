@@ -53,6 +53,25 @@
     document.body.appendChild(el);
     setTimeout(() => el.remove(), 1150);
   }
+  function showBossIntro(E) {
+    const def = E.def || {};
+    const el = document.createElement("div");
+    el.className = "boss-intro";
+    el.innerHTML = `<div class="bi-bar t"></div><div class="bi-bar b"></div>
+      <div class="bi-warn">구역 보스 접근</div>
+      <img class="bi-sprite" src="${SB.img(E.sprite)}" alt="">
+      <div class="bi-name">${esc(E.name)}</div>
+      <div class="bi-taunt">${def.taunt ? "“" + esc(def.taunt) + "”" : esc(def.desc || "")}</div>
+      <div class="bi-tip">탭하여 계속</div>`;
+    const close = () => { if (el.isConnected) el.remove(); };
+    el.addEventListener("pointerdown", close);
+    document.body.appendChild(el);
+    const app = document.getElementById("app");
+    if (app) { app.classList.add("shake"); setTimeout(() => app.classList.remove("shake"), 420); }
+    sfx("boss");
+    setTimeout(close, 2100);
+  }
+
   function screenFlash() {
     const el = document.createElement("div");
     el.className = "hitflash";
@@ -73,7 +92,19 @@
   }
 
   /* ---------- 라우팅 ---------- */
-  function go(name) { UI.screen = name; render(); }
+  function go(name) {
+    clearToast();
+    if (name !== "battle") SB.Audio.setMood("sail");
+    UI.screen = name;
+    render();
+  }
+  function clearToast() {
+    const t = $("#toast");
+    if (!t) return;
+    t.classList.remove("show");
+    t.textContent = "";
+    clearTimeout(toast._t);
+  }
 
   function render() {
     const el = $("#screen");
@@ -142,6 +173,7 @@
             <div class="ship-meta">
               <div><span class="nm">${s.name}</span><span class="tg">${s.tag}</span>${locked ? '<span class="locktag">잠김</span>' : ""}</div>
               <div class="ds">${locked ? `업적 「${lockName}」을 달성하면 해금됩니다.` : s.desc}</div>
+              <div class="perk"><b>◆ ${s.perkName}</b> ${s.perkDesc}</div>
               <div class="ship-stats"><span>선체 <b>${s.hull}</b></span><span>동력 <b>${s.reactor}</b></span><span>무기 <b>${s.slots}</b></span><span>선원 <b>${s.crew.length}</b></span></div>
             </div>
           </div>`;
@@ -163,8 +195,9 @@
   /* ---------- 지도 ---------- */
   function nodePos(c, r, n) {
     const x = 9 + c * 13.4;
-    const y = n === 1 ? 50 : 17 + r * (64 / (n - 1));
-    return { x, y };
+    // 고정 슬롯: 열에 노드가 몇 개든 항상 같은 세로 간격을 쓴다(겹침 방지)
+    const y = n === 1 ? 50 : n === 2 ? 27 + r * 46 : 16 + r * 34;
+    return { x, y }; 
   }
 
   function viewMap() {
@@ -191,7 +224,8 @@
       col.forEach((nd) => {
         const p = nodePos(ci, nd.r, col.length);
         const info = SB.NODE_INFO[nd.type];
-        const cls = [nd.type, avail.has(nd.id) ? "avail" : "", nd.visited ? "done" : "", run.node && run.node.id === nd.id ? "cur" : ""].filter(Boolean).join(" ");
+        // 노드 종류 클래스는 화면 클래스(.battle 등)와 겹치지 않게 nt- 접두사를 쓴다
+        const cls = ["nt-" + nd.type, avail.has(nd.id) ? "avail" : "", nd.visited ? "done" : "", run.node && run.node.id === nd.id ? "cur" : ""].filter(Boolean).join(" ");
         const label = nd.type === "battle" ? "교전" : nd.type === "elite" ? "정예" : nd.type === "event" ? "사건" : nd.type === "shop" ? "상점" : nd.type === "repair" ? "정비" : "보스";
         nodesHtml += `<button class="node ${cls}" data-act="node:${nd.id}" style="left:${p.x}%;top:${p.y}%">
           <div class="nd"><img src="${SB.img(info.icon)}" alt=""></div><span class="lb">${label}</span></button>`;
@@ -244,7 +278,9 @@
       if (!run.relics.length) return '<div class="inv-row muted tiny">아직 유물이 없습니다.</div>';
       return run.relics.map((id) => { const r = SB.RELICS[id]; return `<div class="inv-row"><img src="${SB.img(r.icon)}" alt=""><div class="grow"><div class="nm">${r.name}</div><div class="ds">${r.desc}</div></div></div>`; }).join("");
     }
-    return SB.ROOMS.map((r) => {
+    const ship = SB.SHIP[run.shipId];
+    const perkRow = `<div class="inv-row"><img src="${SB.img("ui_emblem")}" alt=""><div class="grow"><div class="nm">${ship.name} <span class="tiny muted">고유 성능</span></div><div class="ds"><b style="color:#ffe6b8">◆ ${ship.perkName}</b> ${ship.perkDesc}${run.shipMod ? ` · <span style="color:#8fd08a">개조: ${ship.mod.name}</span>` : ""}</div></div></div>`;
+    return perkRow + SB.ROOMS.map((r) => {
       const dmg = run.systems[r.id].dmg;
       return `<div class="inv-row"><img src="${SB.img(r.icon)}" alt=""><div class="grow"><div class="nm">${r.name} <span class="tiny muted">최대 ${run.caps[r.id]}</span></div><div class="ds">${r.desc}${dmg ? ` · <span style="color:#e0785c">손상 ${dmg}칸</span>` : ""}</div></div>
         ${dmg ? `<button class="btn small ghost" data-act="fixsys:${r.id}">수리 10</button>` : ""}</div>`;
@@ -319,8 +355,23 @@
     const BONUS = { engineer: "수리·소화 2", gunner: "무기 피해 +1", helm: "회피 +8%", medic: "선원 회복", marine: "받는 피해 -1", lookout: "충전 +1" };
     const crewBonus = roomCrew.map((c) => `<span class="crewbonus">${SB.CREW_CLASSES[c.cls].name} ${BONUS[c.cls]}</span>`).join(" · ");
 
+    const drones = b.weapons.map((inst, i) => ({ inst, i })).filter((d) => SB.WEAPONS[d.inst.id].drone);
+    const hangar = drones.length ? `<div class="hangar">
+      <div class="hg-title"><span>격납고</span><span class="tiny">자율 비행 · 동력 불필요</span></div>
+      <div class="hg-list">${drones.map(({ inst, i }) => {
+        const d = SB.WEAPONS[inst.id];
+        const need = SB.chargeTicks(run, inst.id);
+        const ready = inst.charge + 1 >= need;
+        return `<div class="drone ${ready ? "ready" : ""}" data-act="droneinfo:${inst.id}">
+          <img src="${SB.img(d.icon)}" alt="">
+          <div class="dinfo"><div class="dn">${d.name}</div><div class="dst">${ready ? "발진 준비" : "충전 " + Math.min(inst.charge, need) + "/" + need}</div></div>
+          <div class="dbar"><i style="width:${Math.min(100, (inst.charge / need) * 100)}%"></i></div>
+        </div>`;
+      }).join("")}</div></div>` : "";
+
     const wrows = b.weapons.map((inst, i) => {
       const d = SB.WEAPONS[inst.id];
+      if (d.drone) return "";
       const need = SB.chargeTicks(run, inst.id);
       const on = run.weapons[i].powered;
       const willFire = on && inst.charge + 1 >= need;
@@ -378,6 +429,7 @@
       </div>
       <div class="op-head">
         <span class="nm">${SB.SHIP[run.shipId].name}</span>
+        <span class="perk-chip">◆ ${SB.SHIP[run.shipId].perkName}</span>
         <div class="bar hull"><i style="width:${(b.hull / b.hullMax) * 100}%"></i><span>${b.hull} / ${b.hullMax}</span></div>
         <span class="chip">동력 <b>${SB.freePower(run)}</b></span>
       </div>
@@ -391,6 +443,7 @@
           <button class="pbtn" data-act="power:${UI.selRoom}:1" ${run.power[UI.selRoom] >= eff(UI.selRoom) || SB.freePower(run) <= 0 ? "disabled" : ""}>+</button>
         </div>
       </div>
+      ${hangar}
       <div class="weapons">${wrows}</div>
       <div class="steam-row">${steam}</div>
       <div class="actions">
@@ -450,6 +503,17 @@
             el.style.left = "22%"; el.style.top = "44px";
             lane.appendChild(el);
             setTimeout(() => el.remove(), 460);
+          } else if (f.kind === "drone") {
+            const d = SB.WEAPONS[f.id];
+            if (d) {
+              const im = document.createElement("img");
+              im.className = "drone-fly";
+              im.src = SB.img(d.icon);
+              im.alt = "";
+              lane.appendChild(im);
+              setTimeout(() => im.remove(), 620);
+            }
+            sfx("drone");
           } else if (f.kind === "repair") sfx("repair");
           else if (f.kind === "buff") sfx("steam");
         }, i * 95);
@@ -485,10 +549,15 @@
   function checkBattleEnd() {
     const b = UI.battle;
     if (!b) return;
-    if (b.phase === "won") { banner("격침!", ""); sfx("win"); setTimeout(() => onBattleWin(), 900); }
-    else if (b.phase === "lost") { banner("침몰", "lose"); if (UI.meta.settings.sound !== false) SB.Audio.sfx("lose"); setTimeout(() => onBattleLost(), 900); }
-    else if (UI.auto) scheduleAuto();
-    else if (UI.auto) scheduleAuto();
+    // 전투 참조를 붙잡아 둔다 — 빠르게 다음 전투를 시작해도 이전 타이머가 새 전투를 건드리지 않게
+    if (b.phase === "won") {
+      banner("격침!", ""); sfx("win");
+      setTimeout(() => { if (UI.battle === b) onBattleWin(); }, 900);
+    } else if (b.phase === "lost") {
+      banner("침몰", "lose");
+      if (UI.meta.settings.sound !== false) SB.Audio.sfx("lose");
+      setTimeout(() => { if (UI.battle === b) onBattleLost(); }, 900);
+    } else if (UI.auto) scheduleAuto();
   }
 
   function scheduleAuto() {
@@ -513,7 +582,7 @@
       saveRun(); go("map"); return;
     }
     const baseScrap = def.scrap || 18;
-    UI.lastGain = SB.scrapGain(run, ctx.elite ? Math.round(baseScrap * 1.35) : baseScrap);
+    UI.lastGain = SB.scrapGain(run, ctx.elite ? Math.round(baseScrap * 1.35) : baseScrap) + (SB.modValue(run, "killScrap") || 0);
     if (def.boss && run.hull < run.hullMax) {
       const heal = Math.min(6, run.hullMax - run.hull);
       run.hull += heal;
@@ -612,7 +681,7 @@
         go("result");
         return;
       }
-      toast("새 구역: " + UI.run.map.sector.name);
+      toast("새 구역: " + UI.run.map.sector.name + " · 정비 지원 선체 +" + (UI.run.refitHeal || 0), 2400);
     }
     saveRun();
     go("map");
@@ -784,6 +853,17 @@
           <button class="btn small" data-act="rep:fix" ${run.scrap < sysCost || !dmgTotal ? "disabled" : ""}>${sysCost}</button></div>
         <div class="shop-item panel"><img src="${SB.img("s_boiler")}" alt=""><div class="grow"><div class="si-name">선원 치료</div><div class="si-desc">모든 선원의 체력을 회복합니다.</div></div>
           <button class="btn small" data-act="rep:crew" ${run.scrap < 18 ? "disabled" : ""}>18</button></div>
+        ${(() => {
+          const ship = SB.SHIP[run.shipId];
+          const cost = ship.mod.cost;
+          return `<div class="hr"></div>
+          <div class="small muted">함선 개조 — 이 배만의 강화 (1회)</div>
+          <div class="shop-item panel ${run.shipMod ? "muted" : ""}">
+            <img src="${SB.img(ship.sprite)}" style="width:46px;height:28px;object-fit:contain" alt="">
+            <div class="grow"><div class="si-name">${ship.mod.name}</div><div class="si-desc">${ship.mod.desc}</div></div>
+            ${run.shipMod ? '<span class="tiny" style="color:#8fd08a">개조 완료</span>' : `<button class="btn small ${run.scrap < cost ? "ghost" : ""}" data-act="rep:shipmod" ${run.scrap < cost ? "disabled" : ""}>${cost}</button>`}
+          </div>`;
+        })()}
         <div class="hr"></div>
         <div class="small muted">계통 강화</div>
         ${SB.ROOMS.map((r) => `<div class="shop-item panel"><img src="${SB.img(r.icon)}" alt=""><div class="grow"><div class="si-name">${r.name} 최대 +1</div><div class="si-desc">현재 ${run.caps[r.id]}칸</div></div>
@@ -875,9 +955,12 @@
     UI.battle = SB.startBattle(run, enemyId, opts);
     UI.battle.opts = opts;
     UI.selRoom = "gun";
+    clearToast();
     UI.screen = "battle";
     UI.auto = !!UI.meta.settings.auto;
+    SB.Audio.setMood(UI.battle.enemy.boss ? "boss" : "battle");
     render();
+    if (UI.battle.enemy.boss && !opts.eventBattle) setTimeout(() => { if (UI.screen === "battle") showBossIntro(UI.battle.enemy); }, 120);
     if (!UI.meta.seenTutorial) {
       UI.meta.seenTutorial = true;
       saveMeta();
@@ -1001,6 +1084,14 @@
         예고를 보고 방벽·회피·선원 배치로 대응하세요.`, [{ label: "알겠습니다" }]);
     },
     modal: (a) => { const act = modal._actions[Number(a)]; closeModal(); if (act && act.fn) act.fn(); },
+    droneinfo: (a) => {
+      const d = SB.WEAPONS[a];
+      if (!d) return;
+      sfx("select");
+      modal(`${d.name}`, `<b>동력 없이 스스로 뜨는 드론</b>입니다. 격납고에서 자율적으로 충전되고, 충전이 끝나면 일제사격 때 자동으로 발진합니다.<br><br>
+        ${d.desc}<br><br>
+        <span class="tiny muted">충전 ${d.charge}박자 · ${d.shots ? "피해 " + d.dmg + (d.shots > 1 ? "×" + d.shots : "") : "지원 효과"}</span>`, [{ label: "알겠습니다" }]);
+    },
     choice: (a) => chooseEvent(Number(a)),
     pickweapon: (a) => {
       const w = UI.reward.weapons[Number(a)];
@@ -1059,6 +1150,15 @@
     leaveshop: () => { saveRun(); go("map"); },
     rep: (a, b) => {
       const run = UI.run;
+      if (a === "shipmod") {
+        const ship = SB.SHIP[run.shipId];
+        if (run.shipMod) return;
+        if (!SB.pay(run, ship.mod.cost)) { toast("잔해가 부족합니다"); return; }
+        ship.mod.apply(run);
+        run.shipMod = true;
+        sfx("upgrade"); toast("함선 개조 완료 — " + ship.mod.name, 2200);
+        render(); return;
+      }
       if (a === "hull") {
         const c = SB.priceOf(run, 26);
         if (!SB.pay(run, c)) return;
